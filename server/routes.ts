@@ -616,6 +616,31 @@ export async function registerRoutes(
     }
   });
 
+  app.patch("/api/invoices/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const invoice = await storage.updateInvoice(id, req.body);
+      if (!invoice) {
+        return res.status(404).json({ error: "Invoice not found" });
+      }
+      res.json(invoice);
+    } catch (error) {
+      console.error("Invoice update error:", error);
+      res.status(500).json({ error: "Failed to update invoice" });
+    }
+  });
+
+  app.delete("/api/payments/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deletePayment(id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Payment deletion error:", error);
+      res.status(500).json({ error: "Failed to delete payment" });
+    }
+  });
+
   app.get("/api/dashboard/stats", async (_req, res) => {
     try {
       const stats = await storage.getDashboardStats();

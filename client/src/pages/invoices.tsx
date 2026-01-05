@@ -6,7 +6,7 @@ import {
   Eye,
   Trash2,
   MoreVertical,
-  Download,
+  Edit,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -59,6 +59,10 @@ function InvoiceList({ transactionType }: { transactionType: "sale" | "purchase"
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceWithRelations | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [invoiceToDelete, setInvoiceToDelete] = useState<InvoiceWithRelations | null>(null);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [invoiceToEdit, setInvoiceToEdit] = useState<InvoiceWithRelations | null>(null);
+  const [editNotes, setEditNotes] = useState("");
+  const [editSupplierInvoice, setEditSupplierInvoice] = useState("");
 
   const { data: invoices, isLoading } = useQuery<InvoiceWithRelations[]>({
     queryKey: ["/api/invoices", transactionType, statusFilter],
@@ -93,6 +97,41 @@ function InvoiceList({ transactionType }: { transactionType: "sale" | "purchase"
       });
     },
   });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: Record<string, unknown> }) => {
+      return apiRequest("PATCH", `/api/invoices/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
+      toast({ title: "Invoice updated successfully" });
+      setEditDialogOpen(false);
+      setInvoiceToEdit(null);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to update invoice",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const openEditDialog = (invoice: InvoiceWithRelations) => {
+    setInvoiceToEdit(invoice);
+    setEditNotes("");
+    setEditSupplierInvoice(invoice.supplierInvoiceNumber || "");
+    setEditDialogOpen(true);
+  };
+
+  const handleEditSubmit = () => {
+    if (!invoiceToEdit) return;
+    const updateData: Record<string, unknown> = {};
+    if (transactionType === "purchase" && editSupplierInvoice !== (invoiceToEdit.supplierInvoiceNumber || "")) {
+      updateData.supplierInvoiceNumber = editSupplierInvoice || null;
+    }
+    updateMutation.mutate({ id: invoiceToEdit.id, data: updateData });
+  };
 
   const filteredInvoices = invoices?.filter((inv) => {
     if (!search) return true;
@@ -225,6 +264,10 @@ function InvoiceList({ transactionType }: { transactionType: "sale" | "purchase"
                               <Eye className="h-4 w-4 mr-2" />
                               View Details
                             </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => openEditDialog(invoice)}>
+                              <Edit className="h-4 w-4 mr-2" />
+                              Edit
+                            </DropdownMenuItem>
                             <DropdownMenuItem
                               className="text-destructive"
                               onClick={() => {
@@ -354,6 +397,58 @@ function InvoiceList({ transactionType }: { transactionType: "sale" | "purchase"
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Invoice {invoiceToEdit?.invoiceNumber}</DialogTitle>
+            <DialogDescription>
+              Update invoice details
+            </DialogDescription>
+          </DialogHeader>
+          {invoiceToEdit && (
+            <div className="space-y-4">
+              {transactionType === "purchase" && (
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Supplier Invoice Number</label>
+                  <Input
+                    value={editSupplierInvoice}
+                    onChange={(e) => setEditSupplierInvoice(e.target.value)}
+                    placeholder="Enter supplier invoice number..."
+                    data-testid="input-supplier-invoice"
+                  />
+                </div>
+              )}
+              <div className="space-y-1 text-sm bg-muted/50 p-3 rounded-md">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Total Amount:</span>
+                  <span className="font-mono">{formatCurrency(invoiceToEdit.totalAmount)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Received:</span>
+                  <span className="font-mono">{formatCurrency(invoiceToEdit.receivedAmount)}</span>
+                </div>
+                <div className="flex justify-between font-medium">
+                  <span>Balance:</span>
+                  <span className="font-mono">{formatCurrency(invoiceToEdit.balanceAmount)}</span>
+                </div>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleEditSubmit}
+              disabled={updateMutation.isPending}
+              data-testid="button-save-invoice"
+            >
+              {updateMutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

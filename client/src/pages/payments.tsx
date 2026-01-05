@@ -3,7 +3,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   ArrowDownCircle,
   ArrowUpCircle,
-  Search,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,6 +27,16 @@ import {
   DialogFooter,
   DialogDescription,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -232,62 +242,124 @@ function PaymentForm({
 }
 
 function PaymentHistory() {
+  const { toast } = useToast();
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [paymentToDelete, setPaymentToDelete] = useState<Payment | null>(null);
+
   const { data: payments, isLoading } = useQuery<Payment[]>({
     queryKey: ["/api/payments"],
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest("DELETE", `/api/payments/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/payments"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/parties"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/accounts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
+      toast({ title: "Payment deleted successfully" });
+      setDeleteDialogOpen(false);
+      setPaymentToDelete(null);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to delete payment",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base">Recent Payments</CardTitle>
-      </CardHeader>
-      <CardContent className="p-0">
-        {isLoading ? (
-          <div className="p-4 space-y-3">
-            {[...Array(5)].map((_, i) => (
-              <Skeleton key={i} className="h-12 w-full" />
-            ))}
-          </div>
-        ) : !payments || payments.length === 0 ? (
-          <div className="p-8 text-center text-muted-foreground">
-            <p>No payments recorded yet</p>
-          </div>
-        ) : (
-          <div className="divide-y max-h-[500px] overflow-y-auto">
-            {payments.map((payment) => (
-              <div key={payment.id} className="flex items-center justify-between p-4">
-                <div className="flex items-center gap-3">
-                  {payment.transactionType === "receipt" ? (
-                    <ArrowDownCircle className="h-5 w-5 text-green-500" />
-                  ) : (
-                    <ArrowUpCircle className="h-5 w-5 text-red-500" />
-                  )}
-                  <div>
-                    <p className="font-medium text-sm">
-                      {payment.transactionType === "receipt" ? "Payment In" : "Payment Out"}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {format(new Date(payment.paymentDate), "dd MMM yyyy")}
-                    </p>
+    <>
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Recent Payments</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          {isLoading ? (
+            <div className="p-4 space-y-3">
+              {[...Array(5)].map((_, i) => (
+                <Skeleton key={i} className="h-12 w-full" />
+              ))}
+            </div>
+          ) : !payments || payments.length === 0 ? (
+            <div className="p-8 text-center text-muted-foreground">
+              <p>No payments recorded yet</p>
+            </div>
+          ) : (
+            <div className="divide-y max-h-[500px] overflow-y-auto">
+              {payments.map((payment) => (
+                <div key={payment.id} className="flex items-center justify-between p-4">
+                  <div className="flex items-center gap-3">
+                    {payment.transactionType === "receipt" ? (
+                      <ArrowDownCircle className="h-5 w-5 text-green-500" />
+                    ) : (
+                      <ArrowUpCircle className="h-5 w-5 text-red-500" />
+                    )}
+                    <div>
+                      <p className="font-medium text-sm">
+                        {payment.transactionType === "receipt" ? "Payment In" : "Payment Out"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {format(new Date(payment.paymentDate), "dd MMM yyyy")}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <div className="text-right">
+                      <p className={`font-mono font-medium ${
+                        payment.transactionType === "receipt" ? "text-green-600" : "text-red-600"
+                      }`}>
+                        {payment.transactionType === "receipt" ? "+" : "-"}
+                        {formatCurrency(payment.amount)}
+                      </p>
+                      <Badge variant="outline" className="text-xs">
+                        {payment.paymentMode}
+                      </Badge>
+                    </div>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => {
+                        setPaymentToDelete(payment);
+                        setDeleteDialogOpen(true);
+                      }}
+                      data-testid={`button-delete-payment-${payment.id}`}
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
                   </div>
                 </div>
-                <div className="text-right">
-                  <p className={`font-mono font-medium ${
-                    payment.transactionType === "receipt" ? "text-green-600" : "text-red-600"
-                  }`}>
-                    {payment.transactionType === "receipt" ? "+" : "-"}
-                    {formatCurrency(payment.amount)}
-                  </p>
-                  <Badge variant="outline" className="text-xs">
-                    {payment.paymentMode}
-                  </Badge>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Payment</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will reverse the payment and update account balances and party ledger.
+              This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground"
+              onClick={() => paymentToDelete && deleteMutation.mutate(paymentToDelete.id)}
+            >
+              {deleteMutation.isPending ? "Deleting..." : "Delete Payment"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
 

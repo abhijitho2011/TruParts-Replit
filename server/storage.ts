@@ -87,7 +87,9 @@ export interface IStorage {
   createPayment(data: InsertPayment): Promise<Payment>;
   getPayments(partyId?: number): Promise<Payment[]>;
   createStandalonePayment(data: { partyId: number; amount: string; paymentMode: string; accountId: number; transactionType: string; notes?: string; paymentDate: string }): Promise<Payment>;
+  deletePayment(id: number): Promise<void>;
   deleteInvoice(id: number): Promise<void>;
+  updateInvoice(id: number, data: Partial<InsertInvoice>): Promise<Invoice | undefined>;
 
   getDashboardStats(): Promise<{
     salesToday: string;
@@ -621,6 +623,44 @@ export class DatabaseStorage implements IStorage {
     return payment;
   }
 
+  async deletePayment(id: number): Promise<void> {
+    const [payment] = await db.select().from(payments).where(eq(payments.id, id));
+    if (!payment) return;
+
+    const isReceipt = payment.transactionType === "receipt";
+    
+    // Reverse the balance changes
+    if (isReceipt) {
+      if (payment.accountId) {
+        await this.updateAccountBalance(payment.accountId, -parseFloat(payment.amount));
+      }
+      await this.updatePartyBalance(payment.partyId, parseFloat(payment.amount));
+    } else {
+      if (payment.accountId) {
+        await this.updateAccountBalance(payment.accountId, parseFloat(payment.amount));
+      }
+      await this.updatePartyBalance(payment.partyId, -parseFloat(payment.amount));
+    }
+
+    // Reverse invoice status if linked
+    if (payment.invoiceId) {
+      const invoice = await this.getInvoice(payment.invoiceId);
+      if (invoice) {
+        const newReceived = parseFloat(invoice.receivedAmount) - parseFloat(payment.amount);
+        const newBalance = parseFloat(invoice.totalAmount) - newReceived;
+        const status = newBalance <= 0 ? "paid" : newReceived > 0 ? "partial" : "pending";
+        await this.updateInvoiceStatus(
+          payment.invoiceId,
+          status,
+          Math.max(0, newReceived).toString(),
+          newBalance.toString()
+        );
+      }
+    }
+
+    await db.delete(payments).where(eq(payments.id, id));
+  }
+
   async deleteInvoice(id: number): Promise<void> {
     const invoice = await this.getInvoice(id);
     if (!invoice) return;
@@ -664,6 +704,11 @@ export class DatabaseStorage implements IStorage {
 
     await db.delete(invoiceItems).where(eq(invoiceItems.invoiceId, id));
     await db.delete(invoices).where(eq(invoices.id, id));
+  }
+
+  async updateInvoice(id: number, data: Partial<InsertInvoice>): Promise<Invoice | undefined> {
+    const [invoice] = await db.update(invoices).set(data).where(eq(invoices.id, id)).returning();
+    return invoice;
   }
 
   async getDashboardStats(): Promise<{
