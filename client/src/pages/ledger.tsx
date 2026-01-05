@@ -68,6 +68,9 @@ export default function Ledger() {
 
     invoices.forEach((inv) => {
       const isSale = inv.transactionType === "sale";
+      const receivedAmt = parseFloat(inv.receivedAmount);
+      
+      // Add invoice entry (shows amount owed)
       allEntries.push({
         date: new Date(inv.invoiceDate),
         entry: {
@@ -80,6 +83,22 @@ export default function Ledger() {
           reference: inv.invoiceNumber,
         },
       });
+      
+      // Add initial payment if any (payment made at time of invoice)
+      if (receivedAmt > 0) {
+        allEntries.push({
+          date: new Date(inv.invoiceDate),
+          entry: {
+            id: `inv-pmt-${inv.id}`,
+            date: inv.invoiceDate,
+            type: "payment",
+            description: isSale ? "Initial Payment Received" : "Initial Payment Made",
+            debit: isSale ? 0 : receivedAmt,
+            credit: isSale ? receivedAmt : 0,
+            reference: `${inv.invoiceNumber} (Initial)`,
+          },
+        });
+      }
     });
 
     payments.forEach((pmt) => {

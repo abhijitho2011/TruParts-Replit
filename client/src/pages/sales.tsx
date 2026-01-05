@@ -244,6 +244,7 @@ function PaymentDialog({
   const [partyType, setPartyType] = useState<"cash" | "party">("cash");
   const [selectedPartyId, setSelectedPartyId] = useState<string>("");
   const [paymentMode, setPaymentMode] = useState<"cash" | "bank">("cash");
+  const [selectedAccountId, setSelectedAccountId] = useState<string>("");
   const [receivedAmount, setReceivedAmount] = useState("");
 
   const { data: parties } = useQuery<Party[]>({
@@ -275,9 +276,16 @@ function PaymentDialog({
     };
   }, [cart]);
 
-  const selectedAccount = accounts?.find(
-    (a) => a.type === paymentMode && a.isDefault
-  );
+  const filteredAccounts = accounts?.filter((a) => a.type === paymentMode);
+  
+  // Auto-select first account when payment mode changes or accounts load
+  useEffect(() => {
+    if (filteredAccounts && filteredAccounts.length > 0 && !selectedAccountId) {
+      setSelectedAccountId(filteredAccounts[0].id.toString());
+    }
+  }, [filteredAccounts, selectedAccountId]);
+  
+  const selectedAccount = accounts?.find((a) => a.id.toString() === selectedAccountId);
 
   const createInvoiceMutation = useMutation({
     mutationFn: async () => {
@@ -316,7 +324,7 @@ function PaymentDialog({
           totals.total - parseFloat(receivedAmount || totals.total.toString())
         ).toString(),
         paymentMode,
-        accountId: selectedAccount?.id,
+        accountId: selectedAccountId ? parseInt(selectedAccountId) : null,
         financialYear: getCurrentFinancialYear(),
         items,
       });
@@ -437,7 +445,10 @@ function PaymentDialog({
             <Label className="text-sm font-medium">Payment Mode</Label>
             <RadioGroup
               value={paymentMode}
-              onValueChange={(v) => setPaymentMode(v as "cash" | "bank")}
+              onValueChange={(v) => {
+                setPaymentMode(v as "cash" | "bank");
+                setSelectedAccountId("");
+              }}
               className="flex gap-4 mt-2"
             >
               <div className="flex items-center space-x-2">
@@ -461,6 +472,25 @@ function PaymentDialog({
                 </Label>
               </div>
             </RadioGroup>
+          </div>
+
+          <div>
+            <Label>Select Account</Label>
+            <Select
+              value={selectedAccountId}
+              onValueChange={setSelectedAccountId}
+            >
+              <SelectTrigger className="mt-2" data-testid="select-sale-account">
+                <SelectValue placeholder="Choose account..." />
+              </SelectTrigger>
+              <SelectContent>
+                {filteredAccounts?.map((account) => (
+                  <SelectItem key={account.id} value={account.id.toString()}>
+                    {account.name} ({formatCurrency(account.balance)})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div>
