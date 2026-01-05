@@ -42,7 +42,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { formatCurrency } from "@/lib/utils";
 import { format } from "date-fns";
-import type { Party, Account, Payment } from "@shared/schema";
+import type { Party, Account, Payment, InvoiceWithRelations } from "@shared/schema";
 
 function PaymentForm({
   type,
@@ -59,6 +59,7 @@ function PaymentForm({
   const [paymentMode, setPaymentMode] = useState<string>("cash");
   const [selectedAccount, setSelectedAccount] = useState<string>("");
   const [notes, setNotes] = useState<string>("");
+  const [selectedInvoice, setSelectedInvoice] = useState<string>("");
 
   const { data: parties } = useQuery<Party[]>({
     queryKey: ["/api/parties"],
@@ -66,6 +67,24 @@ function PaymentForm({
 
   const { data: accounts } = useQuery<Account[]>({
     queryKey: ["/api/accounts"],
+  });
+
+  // Fetch invoices with outstanding balance for the selected party
+  const transactionType = type === "in" ? "sale" : "purchase";
+  const { data: partyInvoices } = useQuery<InvoiceWithRelations[]>({
+    queryKey: ["/api/invoices", transactionType, "outstanding", selectedParty],
+    queryFn: async () => {
+      if (!selectedParty) return [];
+      const res = await fetch(
+        `/api/invoices?transactionType=${transactionType}&partyId=${selectedParty}&status=outstanding`,
+        { credentials: "include" }
+      );
+      if (!res.ok) throw new Error("Failed to fetch invoices");
+      const invoices = await res.json();
+      // Filter to only show invoices with outstanding balance
+      return invoices.filter((inv: InvoiceWithRelations) => Number(inv.balanceAmount) > 0);
+    },
+    enabled: !!selectedParty,
   });
 
   const createPaymentMutation = useMutation({
@@ -76,6 +95,7 @@ function PaymentForm({
       queryClient.invalidateQueries({ queryKey: ["/api/payments"] });
       queryClient.invalidateQueries({ queryKey: ["/api/parties"] });
       queryClient.invalidateQueries({ queryKey: ["/api/accounts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
       toast({
         title: type === "in" ? "Payment received successfully" : "Payment made successfully",
       });
@@ -97,6 +117,7 @@ function PaymentForm({
     setPaymentMode("cash");
     setSelectedAccount("");
     setNotes("");
+    setSelectedInvoice("");
   };
 
   const handleSubmit = () => {
@@ -117,6 +138,7 @@ function PaymentForm({
       transactionType: type === "in" ? "receipt" : "payment",
       notes,
       paymentDate: new Date().toISOString().split("T")[0],
+      invoiceId: selectedInvoice && selectedInvoice !== "none" ? parseInt(selectedInvoice) : null,
     });
   };
 
@@ -165,6 +187,43 @@ function PaymentForm({
               </p>
             )}
           </div>
+
+          {selectedParty && partyInvoices && partyInvoices.length > 0 && (
+            <div>
+              <Label>Link to Invoice (Optional)</Label>
+              <Select 
+                value={selectedInvoice} 
+                onValueChange={(v) => {
+                  setSelectedInvoice(v);
+                  // Auto-fill amount with invoice balance if invoice selected
+                  if (v) {
+                    const inv = partyInvoices.find(i => i.id.toString() === v);
+                    if (inv) {
+                      setAmount(inv.balanceAmount);
+                    }
+                  }
+                }}
+              >
+                <SelectTrigger data-testid="select-payment-invoice">
+                  <SelectValue placeholder="Select invoice to settle..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">No invoice (General payment)</SelectItem>
+                  {partyInvoices.map((inv) => (
+                    <SelectItem key={inv.id} value={inv.id.toString()}>
+                      {inv.invoiceNumber} - Outstanding: {formatCurrency(inv.balanceAmount)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground mt-1">
+                {type === "in" 
+                  ? "Link this payment to a sales invoice to reduce its outstanding balance"
+                  : "Link this payment to a purchase invoice to reduce its outstanding balance"
+                }
+              </p>
+            </div>
+          )}
 
           <div>
             <Label>Amount</Label>

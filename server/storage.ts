@@ -86,7 +86,7 @@ export interface IStorage {
 
   createPayment(data: InsertPayment): Promise<Payment>;
   getPayments(partyId?: number): Promise<Payment[]>;
-  createStandalonePayment(data: { partyId: number; amount: string; paymentMode: string; accountId: number; transactionType: string; notes?: string; paymentDate: string }): Promise<Payment>;
+  createStandalonePayment(data: { partyId: number; amount: string; paymentMode: string; accountId: number; transactionType: string; notes?: string; paymentDate: string; invoiceId?: number | null }): Promise<Payment>;
   deletePayment(id: number): Promise<void>;
   deleteInvoice(id: number): Promise<void>;
   updateInvoice(id: number, data: Partial<InsertInvoice>): Promise<Invoice | undefined>;
@@ -599,7 +599,7 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(payments).orderBy(desc(payments.paymentDate));
   }
 
-  async createStandalonePayment(data: { partyId: number; amount: string; paymentMode: string; accountId: number; transactionType: string; notes?: string; paymentDate: string }): Promise<Payment> {
+  async createStandalonePayment(data: { partyId: number; amount: string; paymentMode: string; accountId: number; transactionType: string; notes?: string; paymentDate: string; invoiceId?: number | null }): Promise<Payment> {
     const [payment] = await db.insert(payments).values({
       partyId: data.partyId,
       amount: data.amount,
@@ -608,16 +608,42 @@ export class DatabaseStorage implements IStorage {
       transactionType: data.transactionType,
       notes: data.notes || null,
       paymentDate: data.paymentDate,
+      invoiceId: data.invoiceId || null,
     }).returning();
 
     const isReceipt = data.transactionType === "receipt";
+    const paymentAmount = parseFloat(data.amount);
     
     if (isReceipt) {
-      await this.updateAccountBalance(data.accountId, parseFloat(data.amount));
-      await this.updatePartyBalance(data.partyId, -parseFloat(data.amount));
+      await this.updateAccountBalance(data.accountId, paymentAmount);
+      await this.updatePartyBalance(data.partyId, -paymentAmount);
     } else {
-      await this.updateAccountBalance(data.accountId, -parseFloat(data.amount));
-      await this.updatePartyBalance(data.partyId, parseFloat(data.amount));
+      await this.updateAccountBalance(data.accountId, -paymentAmount);
+      await this.updatePartyBalance(data.partyId, paymentAmount);
+    }
+
+    // If linked to an invoice, update the invoice balance
+    if (data.invoiceId) {
+      const [invoice] = await db.select().from(invoices).where(eq(invoices.id, data.invoiceId));
+      if (invoice) {
+        const currentReceived = parseFloat(invoice.receivedAmount);
+        const currentBalance = parseFloat(invoice.balanceAmount);
+        const newReceived = currentReceived + paymentAmount;
+        const newBalance = Math.max(0, currentBalance - paymentAmount);
+        
+        let newStatus = invoice.status;
+        if (newBalance <= 0) {
+          newStatus = "paid";
+        } else if (newReceived > 0) {
+          newStatus = "partial";
+        }
+
+        await db.update(invoices).set({
+          receivedAmount: newReceived.toFixed(2),
+          balanceAmount: newBalance.toFixed(2),
+          status: newStatus,
+        }).where(eq(invoices.id, data.invoiceId));
+      }
     }
 
     return payment;

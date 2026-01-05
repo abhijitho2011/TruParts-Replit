@@ -591,6 +591,7 @@ export async function registerRoutes(
         transactionType: z.string(),
         notes: z.string().optional(),
         paymentDate: z.string(),
+        invoiceId: z.number().nullable().optional(),
       });
       const data = schema.parse(req.body);
       const payment = await storage.createStandalonePayment(data);
