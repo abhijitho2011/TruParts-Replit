@@ -1,0 +1,412 @@
+TRUPARTS ERP (INDIA)
+
+You are a Senior Enterprise ERP Architect & Full-Stack Engineer.
+
+Build a PRODUCTION-READY ERP SYSTEM for an Indian car-parts wholesale business named TruParts, specializing in German car parts.
+
+The system must be robust, scalable, and accounting-correct, suitable for daily commercial usage, not a demo.
+
+1️⃣ CORE TECH STACK (MANDATORY)
+Backend
+
+Node.js
+
+NestJS (strict modular architecture)
+
+PostgreSQL
+
+Prisma ORM
+
+REST APIs + optional WebSocket for live stock updates
+
+JWT authentication
+
+Role-based access control (RBAC)
+
+Frontend
+
+React (Vite)
+
+TypeScript
+
+Tailwind CSS
+
+Shadcn/UI
+
+TanStack Query
+
+React Hook Form + Zod
+
+Fully responsive (desktop-first)
+
+Accounting Rules
+
+All calculations must be SERVER-SIDE
+
+Prices stored as tax-inclusive
+
+GST calculated backward (India standard)
+
+Currency: Indian Rupee (₹ INR)
+Country Compliance: India GST
+
+2️⃣ MASTER DATA STRUCTURE (STRICT HIERARCHY)
+🚗 Vehicle Mapping (CRITICAL)
+
+Hierarchy
+
+Make → Model → Variant
+
+
+Example
+
+BMW
+ └── 3 Series
+      └── F30 320D
+
+Rules
+
+Make cannot be deleted once used
+
+Model cannot exist without Make
+
+Variant cannot exist without Model
+
+Dropdown-only selection everywhere
+
+Searchable dropdowns
+
+Settings Path
+Settings → Inventory Settings → Car Make Settings
+
+🗂 Category Management
+
+Hierarchy
+
+Category → Sub-Category
+
+
+Example
+
+Electronics → Sensors
+
+Rules
+
+Sub-Category unique within Category
+
+Mandatory for all inventory items
+
+Disable allowed, delete restricted if used
+
+🏷 Brand Master
+
+Brand name
+
+OEM / Aftermarket flag (optional)
+
+Disable instead of delete if used
+
+3️⃣ INVENTORY & PRODUCT MANAGEMENT
+🧾 Product Definition
+
+Each product represents one logical part, but can have multiple part numbers / SKUs.
+
+Mandatory Fields
+
+Item Name
+
+Brand (dropdown)
+
+Category → Sub-Category
+
+Make → Model → Variant
+
+HS Code
+
+GST %
+
+Purchase Price (Tax Inclusive)
+
+Sale Price (Tax Inclusive)
+
+Opening Stock Quantity
+
+Reorder Level (low stock alert)
+
+🔢 Multiple SKU / Part Numbers (VERY IMPORTANT)
+
+Each item can have unlimited SKUs.
+
+Example
+
+ABS Sensor
+ ├── 34526791234
+ ├── 0265004567
+ └── TP-BMW-F30-ABS
+
+Rules
+
+Global SKU uniqueness
+
+SKU search must instantly locate product
+
+Barcode-ready SKU structure
+
+SKU cannot be deleted once sold
+
+📦 Inventory Behavior
+
+Real-time stock update on sale
+
+Prevent negative stock unless Admin override
+
+Stock adjustment log (reason mandatory)
+
+Audit trail for every inventory change
+
+4️⃣ INVENTORY SEARCH & FILTERING
+Filters
+
+Make
+
+Model
+
+Variant
+
+Category
+
+Sub-Category
+
+Brand
+
+Stock status (In / Low / Out)
+
+Search
+
+By SKU (primary)
+
+By Item Name (secondary)
+
+Partial match allowed
+
+5️⃣ SALES MODULE (ADD TO CART → CHECKOUT)
+🛒 Cart System
+
+Add items from inventory
+
+Quantity selector
+
+Auto price calculation
+
+Live stock validation
+
+🧾 Checkout & Billing
+Invoice Fields
+
+Invoice Number (auto, sequential, financial year aware)
+
+Invoice Date
+
+Party Selection:
+
+Registered Party
+
+Cash Sale (default)
+
+Payment Mode:
+
+Cash
+
+Bank
+
+Split payment
+
+GST breakup
+
+Total amount
+
+Received amount
+
+Balance amount
+
+💳 Credit Rules (STRICT)
+
+Credit allowed ONLY for registered parties
+
+Cash Sale requires full payment
+
+Partial payment allowed only for registered parties
+
+Outstanding amount auto-linked to party ledger
+
+6️⃣ PARTY (CUSTOMER) MANAGEMENT
+Party Types
+
+Registered Customer (credit enabled)
+
+Cash Sale (no ledger)
+
+Party Fields
+
+Name
+
+GSTIN
+
+Address
+
+Phone
+
+Credit limit
+
+Opening balance
+
+Party Ledger
+
+Invoice-wise
+
+Payment-wise
+
+Balance tracking
+
+Aging buckets
+
+7️⃣ CASH & BANK MANAGEMENT
+Accounts
+
+Default Cash Account
+
+Default Bank Account
+
+Unlimited additional bank accounts
+
+Bank Account Fields
+
+Bank Name
+
+Account Number
+
+IFSC Code
+
+Rules
+
+Every invoice linked to cash or bank
+
+Payment entries immutable after posting
+
+Daily cash & bank closing reports
+
+8️⃣ GST & TAX ENGINE (INDIA)
+GST Handling
+
+GST calculated from tax-inclusive price
+
+Support multiple slabs (0, 5, 12, 18, 28)
+
+HS Code mandatory per item
+
+Reports
+
+GSTR-1
+
+GSTR-3B
+
+HSN Summary
+
+Tax Liability
+
+Output GST vs Input GST
+
+Month-wise GST summary
+
+9️⃣ REPORTING MODULE (ENTERPRISE-LEVEL)
+Inventory Reports
+
+Stock Summary
+
+Low Stock
+
+Vehicle-wise inventory
+
+Brand-wise inventory
+
+Sales Reports
+
+Day / Month / Year wise
+
+Party-wise
+
+Brand-wise
+
+Category-wise
+
+Accounting Reports
+
+Profit & Loss
+
+Receivables
+
+Aging (30/60/90)
+
+Cash Book
+
+Bank Book
+
+🔟 SECURITY & AUDIT (MANDATORY)
+
+JWT authentication
+
+Role-based permissions
+
+Activity log:
+
+Inventory changes
+
+Invoice edits
+
+Payment edits
+
+No hard delete for financial records
+
+1️⃣1️⃣ ADDITIONAL MUST-HAVE FEATURES (YOU DID NOT MENTION)
+
+✅ Financial Year handling (Apr–Mar)
+✅ Invoice number reset per FY
+✅ Soft delete everywhere
+✅ Export reports to Excel & PDF
+✅ Keyboard-friendly billing UI
+✅ Error-proof GST rounding
+✅ Decimal precision handling
+✅ Database migrations included
+✅ Seed data for demo/testing
+
+1️⃣2️⃣ ADMIN & SETTINGS
+Settings Menu
+Settings
+ ├── Inventory Settings
+ │    ├── Make / Model / Variant
+ │    ├── Categories
+ │    ├── Brands
+ ├── Accounts
+ │    ├── Cash
+ │    ├── Bank Accounts
+ ├── Users & Roles
+ ├── Tax Settings
+
+1️⃣3️⃣ QUALITY EXPECTATIONS
+
+Clean modular NestJS code
+
+Production-ready database schema
+
+Proper error handling
+
+API documentation (Swagger)
+
+No mock logic
+
+No shortcuts
+
+🚨 FINAL INSTRUCTION
+
+This ERP must be commercially usable, GST-accurate, auditable, and scalable.
+Assume real money, real audits, and real users.
