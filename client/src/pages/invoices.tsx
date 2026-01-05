@@ -130,7 +130,19 @@ function InvoiceList({ transactionType }: { transactionType: "sale" | "purchase"
     if (transactionType === "purchase" && editSupplierInvoice !== (invoiceToEdit.supplierInvoiceNumber || "")) {
       updateData.supplierInvoiceNumber = editSupplierInvoice || null;
     }
+    if (Object.keys(updateData).length === 0) {
+      setEditDialogOpen(false);
+      return;
+    }
     updateMutation.mutate({ id: invoiceToEdit.id, data: updateData });
+  };
+
+  const hasEditChanges = () => {
+    if (!invoiceToEdit) return false;
+    if (transactionType === "purchase") {
+      return editSupplierInvoice !== (invoiceToEdit.supplierInvoiceNumber || "");
+    }
+    return false;
   };
 
   const filteredInvoices = invoices?.filter((inv) => {
@@ -441,7 +453,7 @@ function InvoiceList({ transactionType }: { transactionType: "sale" | "purchase"
             </Button>
             <Button
               onClick={handleEditSubmit}
-              disabled={updateMutation.isPending}
+              disabled={updateMutation.isPending || !hasEditChanges()}
               data-testid="button-save-invoice"
             >
               {updateMutation.isPending ? "Saving..." : "Save Changes"}

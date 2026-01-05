@@ -561,27 +561,31 @@ export default function Sales() {
   const addToCart = (product: ProductWithRelations) => {
     setCart((prev) => {
       const existing = prev.find((item) => item.productId === product.id);
+      let newCart: CartItem[];
       if (existing) {
         if (existing.quantity < product.stockQuantity) {
-          return prev.map((item) =>
+          newCart = prev.map((item) =>
             item.productId === product.id
               ? { ...item, quantity: item.quantity + 1 }
               : item
           );
+        } else {
+          return prev;
         }
-        return prev;
+      } else {
+        newCart = [
+          ...prev,
+          {
+            productId: product.id,
+            product,
+            skuCode: product.skus?.[0]?.code,
+            quantity: 1,
+            unitPrice: product.salePrice,
+            gstPercent: product.gstPercent,
+          },
+        ];
       }
-      return [
-        ...prev,
-        {
-          productId: product.id,
-          product,
-          skuCode: product.skus?.[0]?.code,
-          quantity: 1,
-          unitPrice: product.salePrice,
-          gstPercent: product.gstPercent,
-        },
-      ];
+      return newCart;
     });
   };
 
