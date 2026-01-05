@@ -107,10 +107,11 @@ export const skusRelations = relations(skus, ({ one }) => ({
   product: one(products, { fields: [skus.productId], references: [products.id] }),
 }));
 
-// ============= PARTY (CUSTOMER) MANAGEMENT =============
+// ============= PARTY (CUSTOMER/SUPPLIER) MANAGEMENT =============
 export const parties = pgTable("parties", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   name: text("name").notNull(),
+  partyType: text("party_type").notNull().default("customer"), // 'customer' or 'supplier'
   gstin: text("gstin"),
   address: text("address"),
   phone: text("phone"),
@@ -141,6 +142,7 @@ export const accounts = pgTable("accounts", {
 // ============= INVOICES =============
 export const invoices = pgTable("invoices", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  transactionType: text("transaction_type").notNull().default("sale"), // 'sale' or 'purchase'
   invoiceNumber: text("invoice_number").notNull().unique(),
   invoiceDate: date("invoice_date").notNull(),
   partyId: integer("party_id").references(() => parties.id),
@@ -156,6 +158,8 @@ export const invoices = pgTable("invoices", {
   accountId: integer("account_id").references(() => accounts.id),
   status: text("status").notNull().default("pending"), // 'pending', 'partial', 'paid'
   financialYear: text("financial_year").notNull(),
+  supplierInvoiceNumber: text("supplier_invoice_number"), // For purchases
+  supplierInvoiceDate: date("supplier_invoice_date"), // For purchases
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -189,6 +193,7 @@ export const invoiceItemsRelations = relations(invoiceItems, ({ one }) => ({
 // ============= PAYMENTS =============
 export const payments = pgTable("payments", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  transactionType: text("transaction_type").notNull().default("receipt"), // 'receipt' (from customer) or 'payment' (to supplier)
   partyId: integer("party_id").notNull().references(() => parties.id),
   invoiceId: integer("invoice_id").references(() => invoices.id),
   amount: decimal("amount", { precision: 14, scale: 2 }).notNull(),

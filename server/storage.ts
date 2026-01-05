@@ -65,7 +65,7 @@ export interface IStorage {
   updateProduct(id: number, data: Partial<InsertProduct> & { skus?: string[] }): Promise<Product | undefined>;
   updateProductStock(id: number, quantity: number, reason: string): Promise<void>;
 
-  getParties(search?: string): Promise<Party[]>;
+  getParties(search?: string, partyType?: string): Promise<Party[]>;
   getParty(id: number): Promise<Party | undefined>;
   createParty(data: InsertParty): Promise<Party>;
   updateParty(id: number, data: Partial<InsertParty>): Promise<Party | undefined>;
@@ -77,12 +77,12 @@ export interface IStorage {
   updateAccount(id: number, data: Partial<InsertAccount>): Promise<Account | undefined>;
   updateAccountBalance(id: number, amount: number): Promise<void>;
 
-  getInvoices(filters?: { partyId?: number; status?: string }): Promise<InvoiceWithRelations[]>;
+  getInvoices(filters?: { partyId?: number; status?: string; transactionType?: string }): Promise<InvoiceWithRelations[]>;
   getRecentInvoices(limit?: number): Promise<Invoice[]>;
   getInvoice(id: number): Promise<InvoiceWithRelations | undefined>;
   createInvoice(data: InsertInvoice, items: Omit<InsertInvoiceItem, 'invoiceId'>[]): Promise<Invoice>;
   updateInvoiceStatus(id: number, status: string, receivedAmount: string, balanceAmount: string): Promise<void>;
-  getNextInvoiceNumber(financialYear: string): Promise<string>;
+  getNextInvoiceNumber(financialYear: string, transactionType?: string): Promise<string>;
 
   createPayment(data: InsertPayment): Promise<Payment>;
 
@@ -375,8 +375,11 @@ export class DatabaseStorage implements IStorage {
       .where(eq(products.id, id));
   }
 
-  async getParties(search?: string): Promise<Party[]> {
+  async getParties(search?: string, partyType?: string): Promise<Party[]> {
     let result = await db.select().from(parties).orderBy(parties.name);
+    if (partyType) {
+      result = result.filter((p) => p.partyType === partyType);
+    }
     if (search) {
       const s = search.toLowerCase();
       result = result.filter((p) => 
@@ -450,7 +453,7 @@ export class DatabaseStorage implements IStorage {
       .where(eq(accounts.id, id));
   }
 
-  async getInvoices(filters?: { partyId?: number; status?: string }): Promise<InvoiceWithRelations[]> {
+  async getInvoices(filters?: { partyId?: number; status?: string; transactionType?: string }): Promise<InvoiceWithRelations[]> {
     let result = await db.query.invoices.findMany({
       with: {
         party: true,
@@ -465,6 +468,9 @@ export class DatabaseStorage implements IStorage {
       }
       if (filters.status) {
         result = result.filter((i) => i.status === filters.status);
+      }
+      if (filters.transactionType) {
+        result = result.filter((i) => i.transactionType === filters.transactionType);
       }
     }
 
@@ -490,6 +496,7 @@ export class DatabaseStorage implements IStorage {
 
   async createInvoice(data: InsertInvoice, items: Omit<InsertInvoiceItem, 'invoiceId'>[]): Promise<Invoice> {
     const [invoice] = await db.insert(invoices).values(data).returning();
+    const isPurchase = data.transactionType === 'purchase';
 
     for (const item of items) {
       await db.insert(invoiceItems).values({
@@ -499,20 +506,36 @@ export class DatabaseStorage implements IStorage {
 
       const product = await this.getProduct(item.productId);
       if (product) {
-        await this.updateProductStock(
-          item.productId,
-          product.stockQuantity - item.quantity,
-          `Sold via Invoice ${invoice.invoiceNumber}`
-        );
+        if (isPurchase) {
+          await this.updateProductStock(
+            item.productId,
+            product.stockQuantity + item.quantity,
+            `Purchased via Invoice ${invoice.invoiceNumber}`
+          );
+        } else {
+          await this.updateProductStock(
+            item.productId,
+            product.stockQuantity - item.quantity,
+            `Sold via Invoice ${invoice.invoiceNumber}`
+          );
+        }
       }
     }
 
-    if (data.accountId && parseFloat(data.receivedAmount) > 0) {
-      await this.updateAccountBalance(data.accountId, parseFloat(data.receivedAmount));
-    }
-
-    if (data.partyId && parseFloat(data.balanceAmount) > 0) {
-      await this.updatePartyBalance(data.partyId, parseFloat(data.balanceAmount));
+    if (isPurchase) {
+      if (data.accountId && parseFloat(data.receivedAmount) > 0) {
+        await this.updateAccountBalance(data.accountId, -parseFloat(data.receivedAmount));
+      }
+      if (data.partyId && parseFloat(data.balanceAmount) > 0) {
+        await this.updatePartyBalance(data.partyId, -parseFloat(data.balanceAmount));
+      }
+    } else {
+      if (data.accountId && parseFloat(data.receivedAmount) > 0) {
+        await this.updateAccountBalance(data.accountId, parseFloat(data.receivedAmount));
+      }
+      if (data.partyId && parseFloat(data.balanceAmount) > 0) {
+        await this.updatePartyBalance(data.partyId, parseFloat(data.balanceAmount));
+      }
     }
 
     return invoice;
@@ -524,13 +547,17 @@ export class DatabaseStorage implements IStorage {
       .where(eq(invoices.id, id));
   }
 
-  async getNextInvoiceNumber(financialYear: string): Promise<string> {
+  async getNextInvoiceNumber(financialYear: string, transactionType: string = 'sale'): Promise<string> {
+    const prefix = transactionType === 'purchase' ? 'PUR' : 'INV';
     const [result] = await db.select({ count: sql<number>`COUNT(*)` })
       .from(invoices)
-      .where(eq(invoices.financialYear, financialYear));
+      .where(and(
+        eq(invoices.financialYear, financialYear),
+        eq(invoices.transactionType, transactionType)
+      ));
     
     const count = (result?.count || 0) + 1;
-    return `INV/${financialYear}/${count.toString().padStart(5, "0")}`;
+    return `${prefix}/${financialYear}/${count.toString().padStart(5, "0")}`;
   }
 
   async createPayment(data: InsertPayment): Promise<Payment> {

@@ -390,7 +390,8 @@ export async function registerRoutes(
   app.get("/api/parties", async (req, res) => {
     try {
       const search = req.query.search as string | undefined;
-      const parties = await storage.getParties(search);
+      const partyType = req.query.partyType as string | undefined;
+      const parties = await storage.getParties(search, partyType);
       res.json(parties);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch parties" });
@@ -488,6 +489,7 @@ export async function registerRoutes(
       const filters = {
         partyId: req.query.partyId ? parseInt(req.query.partyId as string) : undefined,
         status: req.query.status as string | undefined,
+        transactionType: req.query.transactionType as string | undefined,
       };
       const invoices = await storage.getInvoices(filters);
       res.json(invoices);
@@ -527,7 +529,8 @@ export async function registerRoutes(
       const { items, ...invoiceData } = invoiceSchema.parse(req.body);
       
       const financialYear = invoiceData.financialYear || getCurrentFinancialYear();
-      const invoiceNumber = await storage.getNextInvoiceNumber(financialYear);
+      const transactionType = invoiceData.transactionType || 'sale';
+      const invoiceNumber = await storage.getNextInvoiceNumber(financialYear, transactionType);
       
       const status = parseFloat(invoiceData.balanceAmount) <= 0 ? "paid" : 
                      parseFloat(invoiceData.receivedAmount) > 0 ? "partial" : "pending";
@@ -537,6 +540,7 @@ export async function registerRoutes(
           ...invoiceData, 
           invoiceNumber, 
           financialYear,
+          transactionType,
           status,
         },
         items

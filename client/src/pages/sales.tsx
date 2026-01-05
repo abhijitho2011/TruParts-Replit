@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   Search,
@@ -40,6 +40,7 @@ import {
   calculateGstFromInclusive,
   getCurrentFinancialYear,
 } from "@/lib/utils";
+import { getSalesCart, clearSalesCart } from "@/lib/cartStore";
 import type {
   ProductWithRelations,
   Party,
@@ -503,7 +504,7 @@ function PaymentDialog({
               !canProceed ||
               createInvoiceMutation.isPending ||
               (partyType === "cash" &&
-                receivedAmount &&
+                !!receivedAmount &&
                 parseFloat(receivedAmount) < totals.total)
             }
             data-testid="button-complete-sale"
@@ -519,6 +520,14 @@ function PaymentDialog({
 export default function Sales() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
+
+  useEffect(() => {
+    const savedCart = getSalesCart();
+    if (savedCart.length > 0) {
+      setCart(savedCart);
+      clearSalesCart();
+    }
+  }, []);
 
   const addToCart = (product: ProductWithRelations) => {
     setCart((prev) => {

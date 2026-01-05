@@ -10,6 +10,7 @@ import { AppSidebar } from "@/components/app-sidebar";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
 import Inventory from "@/pages/inventory";
+import Purchase from "@/pages/purchase";
 import Sales from "@/pages/sales";
 import Parties from "@/pages/parties";
 import MakesSettings from "@/pages/settings/makes";
@@ -24,6 +25,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Dashboard} />
       <Route path="/inventory" component={Inventory} />
+      <Route path="/purchase" component={Purchase} />
       <Route path="/sales" component={Sales} />
       <Route path="/parties" component={Parties} />
       <Route path="/settings/makes" component={MakesSettings} />

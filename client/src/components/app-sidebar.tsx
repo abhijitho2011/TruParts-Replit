@@ -3,6 +3,7 @@ import {
   LayoutDashboard,
   Package,
   ShoppingCart,
+  Truck,
   Users,
   Settings,
   Car,
@@ -37,6 +38,7 @@ import { useState } from "react";
 const mainNavItems = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
   { title: "Inventory", url: "/inventory", icon: Package },
+  { title: "Purchase", url: "/purchase", icon: Truck },
   { title: "Sales", url: "/sales", icon: ShoppingCart },
   { title: "Parties", url: "/parties", icon: Users },
 ];

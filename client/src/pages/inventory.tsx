@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import {
   Plus,
   Search,
@@ -9,6 +10,7 @@ import {
   Eye,
   MoreVertical,
   X,
+  ShoppingCart,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -61,6 +63,7 @@ import {
   getStockStatus,
   getStockStatusColor,
 } from "@/lib/utils";
+import { addToSalesCart } from "@/lib/cartStore";
 import type {
   ProductWithRelations,
   Make,
@@ -640,6 +643,55 @@ function FilterSheet({
     queryKey: ["/api/categories"],
   });
 
+  const selectedMakeId = filters.makeId ? parseInt(filters.makeId) : undefined;
+  const selectedModelId = filters.modelId ? parseInt(filters.modelId) : undefined;
+  const selectedCategoryId = filters.categoryId ? parseInt(filters.categoryId) : undefined;
+
+  const { data: models } = useQuery<Model[]>({
+    queryKey: ["/api/models", selectedMakeId],
+    queryFn: async () => {
+      const res = await fetch(`/api/models?makeId=${selectedMakeId}`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch models");
+      return res.json();
+    },
+    enabled: !!selectedMakeId,
+  });
+
+  const { data: variants } = useQuery<Variant[]>({
+    queryKey: ["/api/variants", selectedModelId],
+    queryFn: async () => {
+      const res = await fetch(`/api/variants?modelId=${selectedModelId}`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch variants");
+      return res.json();
+    },
+    enabled: !!selectedModelId,
+  });
+
+  const { data: subCategories } = useQuery<SubCategory[]>({
+    queryKey: ["/api/sub-categories", selectedCategoryId],
+    queryFn: async () => {
+      const res = await fetch(`/api/sub-categories?categoryId=${selectedCategoryId}`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch sub-categories");
+      return res.json();
+    },
+    enabled: !!selectedCategoryId,
+  });
+
+  const handleMakeChange = (v: string) => {
+    const { modelId, variantId, ...rest } = filters;
+    setFilters({ ...rest, makeId: v === "all" ? "" : v });
+  };
+
+  const handleModelChange = (v: string) => {
+    const { variantId, ...rest } = filters;
+    setFilters({ ...rest, modelId: v === "all" ? "" : v });
+  };
+
+  const handleCategoryChange = (v: string) => {
+    const { subCategoryId, ...rest } = filters;
+    setFilters({ ...rest, categoryId: v === "all" ? "" : v });
+  };
+
   return (
     <Sheet>
       <SheetTrigger asChild>
@@ -657,9 +709,7 @@ function FilterSheet({
             <Label>Make</Label>
             <Select
               value={filters.makeId || "all"}
-              onValueChange={(v) =>
-                setFilters({ ...filters, makeId: v === "all" ? "" : v })
-              }
+              onValueChange={handleMakeChange}
             >
               <SelectTrigger data-testid="filter-make">
                 <SelectValue placeholder="All Makes" />
@@ -669,6 +719,50 @@ function FilterSheet({
                 {makes?.map((make) => (
                   <SelectItem key={make.id} value={make.id.toString()}>
                     {make.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div>
+            <Label>Model</Label>
+            <Select
+              value={filters.modelId || "all"}
+              onValueChange={handleModelChange}
+              disabled={!selectedMakeId}
+            >
+              <SelectTrigger data-testid="filter-model">
+                <SelectValue placeholder={selectedMakeId ? "All Models" : "Select Make first"} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Models</SelectItem>
+                {models?.map((model) => (
+                  <SelectItem key={model.id} value={model.id.toString()}>
+                    {model.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div>
+            <Label>Variant</Label>
+            <Select
+              value={filters.variantId || "all"}
+              onValueChange={(v) =>
+                setFilters({ ...filters, variantId: v === "all" ? "" : v })
+              }
+              disabled={!selectedModelId}
+            >
+              <SelectTrigger data-testid="filter-variant">
+                <SelectValue placeholder={selectedModelId ? "All Variants" : "Select Model first"} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Variants</SelectItem>
+                {variants?.map((variant) => (
+                  <SelectItem key={variant.id} value={variant.id.toString()}>
+                    {variant.name}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -701,9 +795,7 @@ function FilterSheet({
             <Label>Category</Label>
             <Select
               value={filters.categoryId || "all"}
-              onValueChange={(v) =>
-                setFilters({ ...filters, categoryId: v === "all" ? "" : v })
-              }
+              onValueChange={handleCategoryChange}
             >
               <SelectTrigger data-testid="filter-category">
                 <SelectValue placeholder="All Categories" />
@@ -713,6 +805,29 @@ function FilterSheet({
                 {categories?.map((cat) => (
                   <SelectItem key={cat.id} value={cat.id.toString()}>
                     {cat.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div>
+            <Label>Sub-Category</Label>
+            <Select
+              value={filters.subCategoryId || "all"}
+              onValueChange={(v) =>
+                setFilters({ ...filters, subCategoryId: v === "all" ? "" : v })
+              }
+              disabled={!selectedCategoryId}
+            >
+              <SelectTrigger data-testid="filter-subcategory">
+                <SelectValue placeholder={selectedCategoryId ? "All Sub-Categories" : "Select Category first"} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Sub-Categories</SelectItem>
+                {subCategories?.map((sub) => (
+                  <SelectItem key={sub.id} value={sub.id.toString()}>
+                    {sub.name}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -754,12 +869,28 @@ function FilterSheet({
 }
 
 export default function Inventory() {
+  const [, navigate] = useLocation();
+  const { toast } = useToast();
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [formOpen, setFormOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<
     ProductWithRelations | undefined
   >();
+
+  const handleAddToCart = (product: ProductWithRelations) => {
+    if (product.stockQuantity <= 0) {
+      toast({
+        title: "Out of Stock",
+        description: "This product is currently out of stock",
+        variant: "destructive",
+      });
+      return;
+    }
+    addToSalesCart(product);
+    toast({ title: `Added ${product.name} to cart` });
+    navigate("/sales");
+  };
 
   const buildProductsUrl = () => {
     const params = new URLSearchParams();
@@ -947,6 +1078,12 @@ export default function Inventory() {
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
+                              <DropdownMenuItem
+                                onClick={() => handleAddToCart(product)}
+                              >
+                                <ShoppingCart className="h-4 w-4 mr-2" />
+                                Add to Cart
+                              </DropdownMenuItem>
                               <DropdownMenuItem
                                 onClick={() => openEditForm(product)}
                               >
