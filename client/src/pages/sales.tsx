@@ -101,7 +101,6 @@ function ProductSearch({
                     onClick={() => {
                       if (product.stockQuantity > 0) {
                         onAddToCart(product);
-                        setSearch("");
                       }
                     }}
                     data-testid={`search-result-${product.id}`}

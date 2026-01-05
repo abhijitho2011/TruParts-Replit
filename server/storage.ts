@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { eq, and, ilike, or, lte, sql } from "drizzle-orm";
+import { eq, and, ilike, or, lte, sql, desc } from "drizzle-orm";
 import {
   makes, models, variants, categories, subCategories, brands,
   products, skus, parties, accounts, invoices, invoiceItems,
@@ -85,6 +85,9 @@ export interface IStorage {
   getNextInvoiceNumber(financialYear: string, transactionType?: string): Promise<string>;
 
   createPayment(data: InsertPayment): Promise<Payment>;
+  getPayments(partyId?: number): Promise<Payment[]>;
+  createStandalonePayment(data: { partyId: number; amount: string; paymentMode: string; accountId: number; transactionType: string; notes?: string; paymentDate: string }): Promise<Payment>;
+  deleteInvoice(id: number): Promise<void>;
 
   getDashboardStats(): Promise<{
     salesToday: string;
@@ -585,6 +588,82 @@ export class DatabaseStorage implements IStorage {
     }
 
     return payment;
+  }
+
+  async getPayments(partyId?: number): Promise<Payment[]> {
+    if (partyId) {
+      return db.select().from(payments).where(eq(payments.partyId, partyId)).orderBy(desc(payments.paymentDate));
+    }
+    return db.select().from(payments).orderBy(desc(payments.paymentDate));
+  }
+
+  async createStandalonePayment(data: { partyId: number; amount: string; paymentMode: string; accountId: number; transactionType: string; notes?: string; paymentDate: string }): Promise<Payment> {
+    const [payment] = await db.insert(payments).values({
+      partyId: data.partyId,
+      amount: data.amount,
+      paymentMode: data.paymentMode,
+      accountId: data.accountId,
+      transactionType: data.transactionType,
+      notes: data.notes || null,
+      paymentDate: data.paymentDate,
+    }).returning();
+
+    const isReceipt = data.transactionType === "receipt";
+    
+    if (isReceipt) {
+      await this.updateAccountBalance(data.accountId, parseFloat(data.amount));
+      await this.updatePartyBalance(data.partyId, -parseFloat(data.amount));
+    } else {
+      await this.updateAccountBalance(data.accountId, -parseFloat(data.amount));
+      await this.updatePartyBalance(data.partyId, parseFloat(data.amount));
+    }
+
+    return payment;
+  }
+
+  async deleteInvoice(id: number): Promise<void> {
+    const invoice = await this.getInvoice(id);
+    if (!invoice) return;
+
+    const isPurchase = invoice.transactionType === "purchase";
+
+    for (const item of invoice.items || []) {
+      const product = await this.getProduct(item.productId);
+      if (product) {
+        if (isPurchase) {
+          await this.updateProductStock(
+            item.productId,
+            product.stockQuantity - item.quantity,
+            `Reversed: Invoice ${invoice.invoiceNumber} deleted`
+          );
+        } else {
+          await this.updateProductStock(
+            item.productId,
+            product.stockQuantity + item.quantity,
+            `Reversed: Invoice ${invoice.invoiceNumber} deleted`
+          );
+        }
+      }
+    }
+
+    if (isPurchase) {
+      if (invoice.accountId && parseFloat(invoice.receivedAmount) > 0) {
+        await this.updateAccountBalance(invoice.accountId, parseFloat(invoice.receivedAmount));
+      }
+      if (invoice.partyId && parseFloat(invoice.balanceAmount) > 0) {
+        await this.updatePartyBalance(invoice.partyId, parseFloat(invoice.balanceAmount));
+      }
+    } else {
+      if (invoice.accountId && parseFloat(invoice.receivedAmount) > 0) {
+        await this.updateAccountBalance(invoice.accountId, -parseFloat(invoice.receivedAmount));
+      }
+      if (invoice.partyId && parseFloat(invoice.balanceAmount) > 0) {
+        await this.updatePartyBalance(invoice.partyId, -parseFloat(invoice.balanceAmount));
+      }
+    }
+
+    await db.delete(invoiceItems).where(eq(invoiceItems.invoiceId, id));
+    await db.delete(invoices).where(eq(invoices.id, id));
   }
 
   async getDashboardStats(): Promise<{

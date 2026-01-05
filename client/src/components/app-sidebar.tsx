@@ -12,6 +12,10 @@ import {
   Layers,
   Wallet,
   ChevronDown,
+  FileText,
+  CreditCard,
+  BookOpen,
+  BarChart3,
 } from "lucide-react";
 import {
   Sidebar,
@@ -40,7 +44,11 @@ const mainNavItems = [
   { title: "Inventory", url: "/inventory", icon: Package },
   { title: "Purchase", url: "/purchase", icon: Truck },
   { title: "Sales", url: "/sales", icon: ShoppingCart },
+  { title: "Invoices", url: "/invoices", icon: FileText },
+  { title: "Payments", url: "/payments", icon: CreditCard },
   { title: "Parties", url: "/parties", icon: Users },
+  { title: "Ledger", url: "/ledger", icon: BookOpen },
+  { title: "Reports", url: "/reports", icon: BarChart3 },
 ];
 
 const settingsItems = [

@@ -95,7 +95,6 @@ function ProductSearch({
                     className="flex items-center justify-between p-4 hover-elevate cursor-pointer"
                     onClick={() => {
                       onAddToCart(product);
-                      setSearch("");
                     }}
                     data-testid={`purchase-search-result-${product.id}`}
                   >
@@ -123,7 +122,6 @@ function ProductSearch({
                       onClick={(e) => {
                         e.stopPropagation();
                         onAddToCart(product);
-                        setSearch("");
                       }}
                       data-testid={`button-add-purchase-${product.id}`}
                     >
@@ -195,9 +193,9 @@ function PurchaseCart({
                     </p>
                   </div>
                   <div className="text-right shrink-0">
-                    <p className="font-semibold">{formatCurrency(gstCalc.totalAmount.toString())}</p>
+                    <p className="font-semibold">{formatCurrency(gstCalc.total.toString())}</p>
                     <p className="text-xs text-muted-foreground">
-                      GST: {formatCurrency((gstCalc.cgstAmount + gstCalc.sgstAmount).toString())}
+                      GST: {formatCurrency((gstCalc.cgst + gstCalc.sgst).toString())}
                     </p>
                   </div>
                 </div>
@@ -253,13 +251,8 @@ export default function Purchase() {
   const [supplierInvoiceNumber, setSupplierInvoiceNumber] = useState<string>("");
   const [checkoutOpen, setCheckoutOpen] = useState(false);
 
-  const { data: suppliers } = useQuery<Party[]>({
-    queryKey: ["/api/parties", "supplier"],
-    queryFn: async () => {
-      const res = await fetch("/api/parties?partyType=supplier", { credentials: "include" });
-      if (!res.ok) throw new Error("Failed to fetch suppliers");
-      return res.json();
-    },
+  const { data: parties } = useQuery<Party[]>({
+    queryKey: ["/api/parties"],
   });
 
   const { data: accounts } = useQuery<Account[]>({
@@ -338,8 +331,8 @@ export default function Purchase() {
       const itemTotal = parseFloat(item.unitPrice) * item.quantity;
       const gst = calculateGstFromInclusive(itemTotal, parseFloat(item.gstPercent));
       subtotal += gst.taxableAmount;
-      cgstTotal += gst.cgstAmount;
-      sgstTotal += gst.sgstAmount;
+      cgstTotal += gst.cgst;
+      sgstTotal += gst.sgst;
     });
 
     const total = subtotal + cgstTotal + sgstTotal;
@@ -405,9 +398,9 @@ export default function Purchase() {
           unitPrice: item.unitPrice,
           gstPercent: item.gstPercent,
           taxableAmount: gst.taxableAmount.toFixed(2),
-          cgstAmount: gst.cgstAmount.toFixed(2),
-          sgstAmount: gst.sgstAmount.toFixed(2),
-          totalAmount: gst.totalAmount.toFixed(2),
+          cgstAmount: gst.cgst.toFixed(2),
+          sgstAmount: gst.sgst.toFixed(2),
+          totalAmount: gst.total.toFixed(2),
         };
       }),
     };
@@ -421,7 +414,7 @@ export default function Purchase() {
         <div>
           <h1 className="text-2xl font-semibold" data-testid="text-page-title">Purchase</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Purchase inventory from suppliers
+            Purchase inventory from parties
           </p>
         </div>
         <Button
@@ -444,19 +437,19 @@ export default function Purchase() {
               <Select
                 value={selectedSupplier?.id?.toString() || ""}
                 onValueChange={(v) => {
-                  const supplier = suppliers?.find((s) => s.id.toString() === v);
-                  setSelectedSupplier(supplier || null);
+                  const party = parties?.find((p) => p.id.toString() === v);
+                  setSelectedSupplier(party || null);
                 }}
               >
-                <SelectTrigger data-testid="select-supplier">
-                  <SelectValue placeholder="Select supplier..." />
+                <SelectTrigger data-testid="select-party">
+                  <SelectValue placeholder="Select party..." />
                 </SelectTrigger>
                 <SelectContent>
-                  {suppliers?.map((supplier) => (
-                    <SelectItem key={supplier.id} value={supplier.id.toString()}>
-                      {supplier.name}
-                      {supplier.gstin && (
-                        <span className="text-muted-foreground ml-2">({supplier.gstin})</span>
+                  {parties?.map((party) => (
+                    <SelectItem key={party.id} value={party.id.toString()}>
+                      {party.name}
+                      {party.gstin && (
+                        <span className="text-muted-foreground ml-2">({party.gstin})</span>
                       )}
                     </SelectItem>
                   ))}

@@ -13,6 +13,10 @@ import Inventory from "@/pages/inventory";
 import Purchase from "@/pages/purchase";
 import Sales from "@/pages/sales";
 import Parties from "@/pages/parties";
+import Invoices from "@/pages/invoices";
+import Payments from "@/pages/payments";
+import Ledger from "@/pages/ledger";
+import Reports from "@/pages/reports";
 import MakesSettings from "@/pages/settings/makes";
 import ModelsSettings from "@/pages/settings/models";
 import VariantsSettings from "@/pages/settings/variants";
@@ -27,7 +31,11 @@ function Router() {
       <Route path="/inventory" component={Inventory} />
       <Route path="/purchase" component={Purchase} />
       <Route path="/sales" component={Sales} />
+      <Route path="/invoices" component={Invoices} />
+      <Route path="/payments" component={Payments} />
       <Route path="/parties" component={Parties} />
+      <Route path="/ledger" component={Ledger} />
+      <Route path="/reports" component={Reports} />
       <Route path="/settings/makes" component={MakesSettings} />
       <Route path="/settings/models" component={ModelsSettings} />
       <Route path="/settings/variants" component={VariantsSettings} />

@@ -557,6 +557,16 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/payments", async (req, res) => {
+    try {
+      const partyId = req.query.partyId ? parseInt(req.query.partyId as string) : undefined;
+      const payments = await storage.getPayments(partyId);
+      res.json(payments);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch payments" });
+    }
+  });
+
   app.post("/api/payments", async (req, res) => {
     try {
       const data = insertPaymentSchema.parse(req.body);
@@ -568,6 +578,41 @@ export async function registerRoutes(
       } else {
         res.status(500).json({ error: "Failed to create payment" });
       }
+    }
+  });
+
+  app.post("/api/payments/standalone", async (req, res) => {
+    try {
+      const schema = z.object({
+        partyId: z.number(),
+        amount: z.string(),
+        paymentMode: z.string(),
+        accountId: z.number(),
+        transactionType: z.string(),
+        notes: z.string().optional(),
+        paymentDate: z.string(),
+      });
+      const data = schema.parse(req.body);
+      const payment = await storage.createStandalonePayment(data);
+      res.status(201).json(payment);
+    } catch (error) {
+      console.error("Standalone payment error:", error);
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: error.errors });
+      } else {
+        res.status(500).json({ error: "Failed to create payment" });
+      }
+    }
+  });
+
+  app.delete("/api/invoices/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteInvoice(id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Invoice deletion error:", error);
+      res.status(500).json({ error: "Failed to delete invoice" });
     }
   });
 
