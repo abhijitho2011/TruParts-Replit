@@ -1,0 +1,980 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import {
+  Plus,
+  Search,
+  Filter,
+  Package,
+  Edit,
+  Eye,
+  MoreVertical,
+  X,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { Label } from "@/components/ui/label";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import {
+  formatCurrency,
+  getStockStatus,
+  getStockStatusColor,
+} from "@/lib/utils";
+import type {
+  ProductWithRelations,
+  Make,
+  Model,
+  Variant,
+  Category,
+  SubCategory,
+  Brand,
+  Sku,
+} from "@shared/schema";
+
+const productFormSchema = z.object({
+  name: z.string().min(1, "Product name is required"),
+  brandId: z.number().min(1, "Brand is required"),
+  categoryId: z.number().min(1, "Category is required"),
+  subCategoryId: z.number().min(1, "Sub-category is required"),
+  makeId: z.number().min(1, "Make is required"),
+  modelId: z.number().min(1, "Model is required"),
+  variantId: z.number().min(1, "Variant is required"),
+  hsCode: z.string().min(1, "HS Code is required"),
+  gstPercent: z.string().min(1, "GST % is required"),
+  purchasePrice: z.string().min(1, "Purchase price is required"),
+  salePrice: z.string().min(1, "Sale price is required"),
+  openingStock: z.number().min(0, "Opening stock must be 0 or greater"),
+  reorderLevel: z.number().min(0, "Reorder level must be 0 or greater"),
+  skus: z.array(z.string()).min(1, "At least one SKU is required"),
+});
+
+type ProductFormValues = z.infer<typeof productFormSchema>;
+
+function ProductForm({
+  open,
+  onOpenChange,
+  product,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  product?: ProductWithRelations;
+}) {
+  const { toast } = useToast();
+  const [skuInput, setSkuInput] = useState("");
+  const [skuList, setSkuList] = useState<string[]>(
+    product?.skus?.map((s) => s.code) || []
+  );
+
+  const { data: makes } = useQuery<Make[]>({ queryKey: ["/api/makes"] });
+  const { data: brands } = useQuery<Brand[]>({ queryKey: ["/api/brands"] });
+  const { data: categories } = useQuery<Category[]>({
+    queryKey: ["/api/categories"],
+  });
+
+  const form = useForm<ProductFormValues>({
+    resolver: zodResolver(productFormSchema),
+    defaultValues: {
+      name: product?.name || "",
+      brandId: product?.brandId || 0,
+      categoryId: product?.categoryId || 0,
+      subCategoryId: product?.subCategoryId || 0,
+      makeId: product?.makeId || 0,
+      modelId: product?.modelId || 0,
+      variantId: product?.variantId || 0,
+      hsCode: product?.hsCode || "",
+      gstPercent: product?.gstPercent || "18",
+      purchasePrice: product?.purchasePrice || "",
+      salePrice: product?.salePrice || "",
+      openingStock: product?.stockQuantity || 0,
+      reorderLevel: product?.reorderLevel || 5,
+      skus: product?.skus?.map((s) => s.code) || [],
+    },
+  });
+
+  const selectedMakeId = form.watch("makeId");
+  const selectedModelId = form.watch("modelId");
+  const selectedCategoryId = form.watch("categoryId");
+
+  const { data: models } = useQuery<Model[]>({
+    queryKey: ["/api/models", selectedMakeId],
+    enabled: !!selectedMakeId,
+  });
+
+  const { data: variants } = useQuery<Variant[]>({
+    queryKey: ["/api/variants", selectedModelId],
+    enabled: !!selectedModelId,
+  });
+
+  const { data: subCategories } = useQuery<SubCategory[]>({
+    queryKey: ["/api/sub-categories", selectedCategoryId],
+    enabled: !!selectedCategoryId,
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: ProductFormValues) => {
+      return apiRequest("POST", "/api/products", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/products"] });
+      toast({ title: "Product created successfully" });
+      onOpenChange(false);
+      form.reset();
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to create product",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async (data: ProductFormValues) => {
+      return apiRequest("PATCH", `/api/products/${product?.id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/products"] });
+      toast({ title: "Product updated successfully" });
+      onOpenChange(false);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to update product",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const addSku = () => {
+    if (skuInput.trim() && !skuList.includes(skuInput.trim())) {
+      const newList = [...skuList, skuInput.trim()];
+      setSkuList(newList);
+      form.setValue("skus", newList);
+      setSkuInput("");
+    }
+  };
+
+  const removeSku = (sku: string) => {
+    const newList = skuList.filter((s) => s !== sku);
+    setSkuList(newList);
+    form.setValue("skus", newList);
+  };
+
+  const onSubmit = (data: ProductFormValues) => {
+    if (product) {
+      updateMutation.mutate(data);
+    } else {
+      createMutation.mutate(data);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>
+            {product ? "Edit Product" : "Add New Product"}
+          </DialogTitle>
+        </DialogHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <FormField
+              control={form.control}
+              name="name"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Product Name</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder="e.g., ABS Sensor"
+                      {...field}
+                      data-testid="input-product-name"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="brandId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Brand</FormLabel>
+                    <Select
+                      value={field.value?.toString()}
+                      onValueChange={(v) => field.onChange(parseInt(v))}
+                    >
+                      <FormControl>
+                        <SelectTrigger data-testid="select-brand">
+                          <SelectValue placeholder="Select brand" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {brands?.map((brand) => (
+                          <SelectItem key={brand.id} value={brand.id.toString()}>
+                            {brand.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="hsCode"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>HS Code</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="e.g., 8708.30"
+                        {...field}
+                        data-testid="input-hs-code"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="categoryId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Category</FormLabel>
+                    <Select
+                      value={field.value?.toString()}
+                      onValueChange={(v) => {
+                        field.onChange(parseInt(v));
+                        form.setValue("subCategoryId", 0);
+                      }}
+                    >
+                      <FormControl>
+                        <SelectTrigger data-testid="select-category">
+                          <SelectValue placeholder="Select category" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {categories?.map((cat) => (
+                          <SelectItem key={cat.id} value={cat.id.toString()}>
+                            {cat.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="subCategoryId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Sub-Category</FormLabel>
+                    <Select
+                      value={field.value?.toString()}
+                      onValueChange={(v) => field.onChange(parseInt(v))}
+                      disabled={!selectedCategoryId}
+                    >
+                      <FormControl>
+                        <SelectTrigger data-testid="select-subcategory">
+                          <SelectValue placeholder="Select sub-category" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {subCategories?.map((sub) => (
+                          <SelectItem key={sub.id} value={sub.id.toString()}>
+                            {sub.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-4">
+              <FormField
+                control={form.control}
+                name="makeId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Make</FormLabel>
+                    <Select
+                      value={field.value?.toString()}
+                      onValueChange={(v) => {
+                        field.onChange(parseInt(v));
+                        form.setValue("modelId", 0);
+                        form.setValue("variantId", 0);
+                      }}
+                    >
+                      <FormControl>
+                        <SelectTrigger data-testid="select-make">
+                          <SelectValue placeholder="Select make" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {makes?.map((make) => (
+                          <SelectItem key={make.id} value={make.id.toString()}>
+                            {make.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="modelId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Model</FormLabel>
+                    <Select
+                      value={field.value?.toString()}
+                      onValueChange={(v) => {
+                        field.onChange(parseInt(v));
+                        form.setValue("variantId", 0);
+                      }}
+                      disabled={!selectedMakeId}
+                    >
+                      <FormControl>
+                        <SelectTrigger data-testid="select-model">
+                          <SelectValue placeholder="Select model" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {models?.map((model) => (
+                          <SelectItem key={model.id} value={model.id.toString()}>
+                            {model.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="variantId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Variant</FormLabel>
+                    <Select
+                      value={field.value?.toString()}
+                      onValueChange={(v) => field.onChange(parseInt(v))}
+                      disabled={!selectedModelId}
+                    >
+                      <FormControl>
+                        <SelectTrigger data-testid="select-variant">
+                          <SelectValue placeholder="Select variant" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {variants?.map((variant) => (
+                          <SelectItem
+                            key={variant.id}
+                            value={variant.id.toString()}
+                          >
+                            {variant.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-4">
+              <FormField
+                control={form.control}
+                name="gstPercent"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>GST %</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-gst">
+                          <SelectValue placeholder="Select GST" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="0">0%</SelectItem>
+                        <SelectItem value="5">5%</SelectItem>
+                        <SelectItem value="12">12%</SelectItem>
+                        <SelectItem value="18">18%</SelectItem>
+                        <SelectItem value="28">28%</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="purchasePrice"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Purchase Price (Incl. GST)</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        placeholder="0.00"
+                        {...field}
+                        data-testid="input-purchase-price"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="salePrice"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Sale Price (Incl. GST)</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        placeholder="0.00"
+                        {...field}
+                        data-testid="input-sale-price"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="openingStock"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Opening Stock</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        placeholder="0"
+                        {...field}
+                        onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                        data-testid="input-opening-stock"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="reorderLevel"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Reorder Level</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        placeholder="5"
+                        {...field}
+                        onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                        data-testid="input-reorder-level"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <div>
+              <Label>SKU / Part Numbers</Label>
+              <div className="flex gap-2 mt-2">
+                <Input
+                  placeholder="Enter SKU code"
+                  value={skuInput}
+                  onChange={(e) => setSkuInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addSku();
+                    }
+                  }}
+                  data-testid="input-sku"
+                />
+                <Button type="button" onClick={addSku} data-testid="button-add-sku">
+                  Add
+                </Button>
+              </div>
+              <div className="flex flex-wrap gap-2 mt-3">
+                {skuList.map((sku) => (
+                  <Badge
+                    key={sku}
+                    variant="secondary"
+                    className="flex items-center gap-1"
+                  >
+                    <span className="font-mono text-xs">{sku}</span>
+                    <button
+                      type="button"
+                      onClick={() => removeSku(sku)}
+                      className="ml-1"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </Badge>
+                ))}
+              </div>
+              {form.formState.errors.skus && (
+                <p className="text-sm text-destructive mt-1">
+                  {form.formState.errors.skus.message}
+                </p>
+              )}
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onOpenChange(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={createMutation.isPending || updateMutation.isPending}
+                data-testid="button-save-product"
+              >
+                {createMutation.isPending || updateMutation.isPending
+                  ? "Saving..."
+                  : product
+                  ? "Update Product"
+                  : "Add Product"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function FilterSheet({
+  filters,
+  setFilters,
+}: {
+  filters: Record<string, string>;
+  setFilters: (filters: Record<string, string>) => void;
+}) {
+  const { data: makes } = useQuery<Make[]>({ queryKey: ["/api/makes"] });
+  const { data: brands } = useQuery<Brand[]>({ queryKey: ["/api/brands"] });
+  const { data: categories } = useQuery<Category[]>({
+    queryKey: ["/api/categories"],
+  });
+
+  return (
+    <Sheet>
+      <SheetTrigger asChild>
+        <Button variant="outline" size="default" data-testid="button-filter">
+          <Filter className="h-4 w-4 mr-2" />
+          Filters
+        </Button>
+      </SheetTrigger>
+      <SheetContent>
+        <SheetHeader>
+          <SheetTitle>Filter Inventory</SheetTitle>
+        </SheetHeader>
+        <div className="space-y-4 mt-6">
+          <div>
+            <Label>Make</Label>
+            <Select
+              value={filters.makeId || "all"}
+              onValueChange={(v) =>
+                setFilters({ ...filters, makeId: v === "all" ? "" : v })
+              }
+            >
+              <SelectTrigger data-testid="filter-make">
+                <SelectValue placeholder="All Makes" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Makes</SelectItem>
+                {makes?.map((make) => (
+                  <SelectItem key={make.id} value={make.id.toString()}>
+                    {make.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div>
+            <Label>Brand</Label>
+            <Select
+              value={filters.brandId || "all"}
+              onValueChange={(v) =>
+                setFilters({ ...filters, brandId: v === "all" ? "" : v })
+              }
+            >
+              <SelectTrigger data-testid="filter-brand">
+                <SelectValue placeholder="All Brands" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Brands</SelectItem>
+                {brands?.map((brand) => (
+                  <SelectItem key={brand.id} value={brand.id.toString()}>
+                    {brand.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div>
+            <Label>Category</Label>
+            <Select
+              value={filters.categoryId || "all"}
+              onValueChange={(v) =>
+                setFilters({ ...filters, categoryId: v === "all" ? "" : v })
+              }
+            >
+              <SelectTrigger data-testid="filter-category">
+                <SelectValue placeholder="All Categories" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Categories</SelectItem>
+                {categories?.map((cat) => (
+                  <SelectItem key={cat.id} value={cat.id.toString()}>
+                    {cat.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div>
+            <Label>Stock Status</Label>
+            <Select
+              value={filters.stockStatus || "all"}
+              onValueChange={(v) =>
+                setFilters({ ...filters, stockStatus: v === "all" ? "" : v })
+              }
+            >
+              <SelectTrigger data-testid="filter-stock-status">
+                <SelectValue placeholder="All Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Status</SelectItem>
+                <SelectItem value="in">In Stock</SelectItem>
+                <SelectItem value="low">Low Stock</SelectItem>
+                <SelectItem value="out">Out of Stock</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <Button
+            variant="outline"
+            className="w-full"
+            onClick={() => setFilters({})}
+            data-testid="button-clear-filters"
+          >
+            Clear Filters
+          </Button>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+export default function Inventory() {
+  const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [formOpen, setFormOpen] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<
+    ProductWithRelations | undefined
+  >();
+
+  const buildProductsUrl = () => {
+    const params = new URLSearchParams();
+    if (search) params.set("search", search);
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value) params.set(key, value);
+    });
+    const queryString = params.toString();
+    return queryString ? `/api/products?${queryString}` : "/api/products";
+  };
+
+  const { data: products, isLoading } = useQuery<ProductWithRelations[]>({
+    queryKey: ["/api/products", search, ...Object.values(filters)],
+    queryFn: async () => {
+      const res = await fetch(buildProductsUrl(), { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch products");
+      return res.json();
+    },
+  });
+
+  const openEditForm = (product: ProductWithRelations) => {
+    setSelectedProduct(product);
+    setFormOpen(true);
+  };
+
+  const openNewForm = () => {
+    setSelectedProduct(undefined);
+    setFormOpen(true);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-2xl font-semibold" data-testid="text-page-title">Inventory</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Manage your products and stock levels
+          </p>
+        </div>
+        <Button onClick={openNewForm} data-testid="button-add-product">
+          <Plus className="h-4 w-4 mr-2" />
+          Add Product
+        </Button>
+      </div>
+
+      <div className="flex items-center gap-4 flex-wrap">
+        <div className="relative flex-1 min-w-[300px]">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search by SKU or product name..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9"
+            data-testid="input-search"
+          />
+        </div>
+        <FilterSheet filters={filters} setFilters={setFilters} />
+      </div>
+
+      <Card>
+        <CardContent className="p-0">
+          {isLoading ? (
+            <div className="p-6 space-y-4">
+              {[...Array(5)].map((_, i) => (
+                <Skeleton key={i} className="h-16 w-full" />
+              ))}
+            </div>
+          ) : !products || products.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-16 text-center">
+              <Package className="h-16 w-16 text-muted-foreground/50 mb-4" />
+              <h3 className="text-lg font-medium">No products found</h3>
+              <p className="text-sm text-muted-foreground mt-1 mb-4">
+                {search || Object.keys(filters).length > 0
+                  ? "Try adjusting your search or filters"
+                  : "Get started by adding your first product"}
+              </p>
+              {!search && Object.keys(filters).length === 0 && (
+                <Button onClick={openNewForm}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Product
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b bg-muted/30">
+                    <th className="text-left text-xs font-medium uppercase tracking-wide text-muted-foreground py-3 px-4">
+                      Product
+                    </th>
+                    <th className="text-left text-xs font-medium uppercase tracking-wide text-muted-foreground py-3 px-4">
+                      SKU
+                    </th>
+                    <th className="text-left text-xs font-medium uppercase tracking-wide text-muted-foreground py-3 px-4">
+                      Vehicle
+                    </th>
+                    <th className="text-right text-xs font-medium uppercase tracking-wide text-muted-foreground py-3 px-4">
+                      Stock
+                    </th>
+                    <th className="text-right text-xs font-medium uppercase tracking-wide text-muted-foreground py-3 px-4">
+                      Sale Price
+                    </th>
+                    <th className="text-center text-xs font-medium uppercase tracking-wide text-muted-foreground py-3 px-4">
+                      Status
+                    </th>
+                    <th className="py-3 px-4"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {products.map((product) => {
+                    const status = getStockStatus(
+                      product.stockQuantity,
+                      product.reorderLevel
+                    );
+                    return (
+                      <tr
+                        key={product.id}
+                        className="border-b last:border-b-0 hover-elevate"
+                        data-testid={`row-product-${product.id}`}
+                      >
+                        <td className="py-3 px-4">
+                          <div>
+                            <p className="font-medium text-sm">{product.name}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {product.brand?.name} | {product.category?.name}
+                            </p>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="flex flex-wrap gap-1">
+                            {product.skus?.slice(0, 2).map((sku) => (
+                              <Badge
+                                key={sku.id}
+                                variant="outline"
+                                className="font-mono text-xs"
+                              >
+                                {sku.code}
+                              </Badge>
+                            ))}
+                            {product.skus && product.skus.length > 2 && (
+                              <Badge variant="secondary" className="text-xs">
+                                +{product.skus.length - 2}
+                              </Badge>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <p className="text-sm text-muted-foreground">
+                            {product.make?.name} {product.model?.name}{" "}
+                            {product.variant?.name}
+                          </p>
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <span className="font-mono text-sm">
+                            {product.stockQuantity}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <span className="font-mono text-sm">
+                            {formatCurrency(product.salePrice)}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-center">
+                          <Badge
+                            className={`text-xs ${getStockStatusColor(status)}`}
+                            variant="secondary"
+                          >
+                            {status === "in"
+                              ? "In Stock"
+                              : status === "low"
+                              ? "Low Stock"
+                              : "Out"}
+                          </Badge>
+                        </td>
+                        <td className="py-3 px-4">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                data-testid={`button-actions-${product.id}`}
+                              >
+                                <MoreVertical className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem
+                                onClick={() => openEditForm(product)}
+                              >
+                                <Edit className="h-4 w-4 mr-2" />
+                                Edit
+                              </DropdownMenuItem>
+                              <DropdownMenuItem>
+                                <Eye className="h-4 w-4 mr-2" />
+                                View Details
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <ProductForm
+        open={formOpen}
+        onOpenChange={setFormOpen}
+        product={selectedProduct}
+      />
+    </div>
+  );
+}

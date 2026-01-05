@@ -1,38 +1,596 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import { db } from "./db";
+import { eq, and, ilike, or, lte, sql } from "drizzle-orm";
+import {
+  makes, models, variants, categories, subCategories, brands,
+  products, skus, parties, accounts, invoices, invoiceItems,
+  payments, stockAdjustments,
+  type Make, type InsertMake,
+  type Model, type InsertModel,
+  type Variant, type InsertVariant,
+  type Category, type InsertCategory,
+  type SubCategory, type InsertSubCategory,
+  type Brand, type InsertBrand,
+  type Product, type InsertProduct,
+  type Sku, type InsertSku,
+  type Party, type InsertParty,
+  type Account, type InsertAccount,
+  type Invoice, type InsertInvoice,
+  type InvoiceItem, type InsertInvoiceItem,
+  type Payment, type InsertPayment,
+  type ProductWithRelations,
+  type ModelWithMake,
+  type VariantWithModel,
+  type SubCategoryWithCategory,
+  type InvoiceWithRelations,
+} from "@shared/schema";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  getMakes(): Promise<Make[]>;
+  getMake(id: number): Promise<Make | undefined>;
+  createMake(data: InsertMake): Promise<Make>;
+  updateMake(id: number, data: Partial<InsertMake>): Promise<Make | undefined>;
+
+  getModels(makeId?: number): Promise<Model[]>;
+  getModelsWithMake(): Promise<ModelWithMake[]>;
+  getModel(id: number): Promise<Model | undefined>;
+  createModel(data: InsertModel): Promise<Model>;
+  updateModel(id: number, data: Partial<InsertModel>): Promise<Model | undefined>;
+
+  getVariants(modelId?: number): Promise<Variant[]>;
+  getVariantsWithModel(): Promise<VariantWithModel[]>;
+  getVariant(id: number): Promise<Variant | undefined>;
+  createVariant(data: InsertVariant): Promise<Variant>;
+  updateVariant(id: number, data: Partial<InsertVariant>): Promise<Variant | undefined>;
+
+  getCategories(): Promise<Category[]>;
+  getCategory(id: number): Promise<Category | undefined>;
+  createCategory(data: InsertCategory): Promise<Category>;
+  updateCategory(id: number, data: Partial<InsertCategory>): Promise<Category | undefined>;
+
+  getSubCategories(categoryId?: number): Promise<SubCategory[]>;
+  getSubCategoriesWithCategory(): Promise<SubCategoryWithCategory[]>;
+  getSubCategory(id: number): Promise<SubCategory | undefined>;
+  createSubCategory(data: InsertSubCategory): Promise<SubCategory>;
+  updateSubCategory(id: number, data: Partial<InsertSubCategory>): Promise<SubCategory | undefined>;
+
+  getBrands(): Promise<Brand[]>;
+  getBrand(id: number): Promise<Brand | undefined>;
+  createBrand(data: InsertBrand): Promise<Brand>;
+  updateBrand(id: number, data: Partial<InsertBrand>): Promise<Brand | undefined>;
+
+  getProducts(filters?: { search?: string; makeId?: number; brandId?: number; categoryId?: number; stockStatus?: string }): Promise<ProductWithRelations[]>;
+  getProduct(id: number): Promise<ProductWithRelations | undefined>;
+  getLowStockProducts(): Promise<ProductWithRelations[]>;
+  createProduct(data: InsertProduct & { skus: string[]; openingStock: number }): Promise<Product>;
+  updateProduct(id: number, data: Partial<InsertProduct> & { skus?: string[] }): Promise<Product | undefined>;
+  updateProductStock(id: number, quantity: number, reason: string): Promise<void>;
+
+  getParties(search?: string): Promise<Party[]>;
+  getParty(id: number): Promise<Party | undefined>;
+  createParty(data: InsertParty): Promise<Party>;
+  updateParty(id: number, data: Partial<InsertParty>): Promise<Party | undefined>;
+  updatePartyBalance(id: number, amount: number): Promise<void>;
+
+  getAccounts(): Promise<Account[]>;
+  getAccount(id: number): Promise<Account | undefined>;
+  createAccount(data: InsertAccount): Promise<Account>;
+  updateAccount(id: number, data: Partial<InsertAccount>): Promise<Account | undefined>;
+  updateAccountBalance(id: number, amount: number): Promise<void>;
+
+  getInvoices(filters?: { partyId?: number; status?: string }): Promise<InvoiceWithRelations[]>;
+  getRecentInvoices(limit?: number): Promise<Invoice[]>;
+  getInvoice(id: number): Promise<InvoiceWithRelations | undefined>;
+  createInvoice(data: InsertInvoice, items: Omit<InsertInvoiceItem, 'invoiceId'>[]): Promise<Invoice>;
+  updateInvoiceStatus(id: number, status: string, receivedAmount: string, balanceAmount: string): Promise<void>;
+  getNextInvoiceNumber(financialYear: string): Promise<string>;
+
+  createPayment(data: InsertPayment): Promise<Payment>;
+
+  getDashboardStats(): Promise<{
+    salesToday: string;
+    totalOutstanding: string;
+    lowStockCount: number;
+    totalInventoryValue: string;
+  }>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
+export class DatabaseStorage implements IStorage {
+  async getMakes(): Promise<Make[]> {
+    return db.select().from(makes).orderBy(makes.name);
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async getMake(id: number): Promise<Make | undefined> {
+    const [make] = await db.select().from(makes).where(eq(makes.id, id));
+    return make;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  async createMake(data: InsertMake): Promise<Make> {
+    const [make] = await db.insert(makes).values(data).returning();
+    return make;
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+  async updateMake(id: number, data: Partial<InsertMake>): Promise<Make | undefined> {
+    const [make] = await db.update(makes).set(data).where(eq(makes.id, id)).returning();
+    return make;
+  }
+
+  async getModels(makeId?: number): Promise<Model[]> {
+    if (makeId) {
+      return db.select().from(models).where(eq(models.makeId, makeId)).orderBy(models.name);
+    }
+    return db.select().from(models).orderBy(models.name);
+  }
+
+  async getModelsWithMake(): Promise<ModelWithMake[]> {
+    const result = await db.query.models.findMany({
+      with: { make: true },
+      orderBy: (models, { asc }) => [asc(models.name)],
+    });
+    return result;
+  }
+
+  async getModel(id: number): Promise<Model | undefined> {
+    const [model] = await db.select().from(models).where(eq(models.id, id));
+    return model;
+  }
+
+  async createModel(data: InsertModel): Promise<Model> {
+    const [model] = await db.insert(models).values(data).returning();
+    return model;
+  }
+
+  async updateModel(id: number, data: Partial<InsertModel>): Promise<Model | undefined> {
+    const [model] = await db.update(models).set(data).where(eq(models.id, id)).returning();
+    return model;
+  }
+
+  async getVariants(modelId?: number): Promise<Variant[]> {
+    if (modelId) {
+      return db.select().from(variants).where(eq(variants.modelId, modelId)).orderBy(variants.name);
+    }
+    return db.select().from(variants).orderBy(variants.name);
+  }
+
+  async getVariantsWithModel(): Promise<VariantWithModel[]> {
+    const result = await db.query.variants.findMany({
+      with: { model: { with: { make: true } } },
+      orderBy: (variants, { asc }) => [asc(variants.name)],
+    });
+    return result;
+  }
+
+  async getVariant(id: number): Promise<Variant | undefined> {
+    const [variant] = await db.select().from(variants).where(eq(variants.id, id));
+    return variant;
+  }
+
+  async createVariant(data: InsertVariant): Promise<Variant> {
+    const [variant] = await db.insert(variants).values(data).returning();
+    return variant;
+  }
+
+  async updateVariant(id: number, data: Partial<InsertVariant>): Promise<Variant | undefined> {
+    const [variant] = await db.update(variants).set(data).where(eq(variants.id, id)).returning();
+    return variant;
+  }
+
+  async getCategories(): Promise<Category[]> {
+    return db.select().from(categories).orderBy(categories.name);
+  }
+
+  async getCategory(id: number): Promise<Category | undefined> {
+    const [category] = await db.select().from(categories).where(eq(categories.id, id));
+    return category;
+  }
+
+  async createCategory(data: InsertCategory): Promise<Category> {
+    const [category] = await db.insert(categories).values(data).returning();
+    return category;
+  }
+
+  async updateCategory(id: number, data: Partial<InsertCategory>): Promise<Category | undefined> {
+    const [category] = await db.update(categories).set(data).where(eq(categories.id, id)).returning();
+    return category;
+  }
+
+  async getSubCategories(categoryId?: number): Promise<SubCategory[]> {
+    if (categoryId) {
+      return db.select().from(subCategories).where(eq(subCategories.categoryId, categoryId)).orderBy(subCategories.name);
+    }
+    return db.select().from(subCategories).orderBy(subCategories.name);
+  }
+
+  async getSubCategoriesWithCategory(): Promise<SubCategoryWithCategory[]> {
+    const result = await db.query.subCategories.findMany({
+      with: { category: true },
+      orderBy: (subCategories, { asc }) => [asc(subCategories.name)],
+    });
+    return result;
+  }
+
+  async getSubCategory(id: number): Promise<SubCategory | undefined> {
+    const [subCategory] = await db.select().from(subCategories).where(eq(subCategories.id, id));
+    return subCategory;
+  }
+
+  async createSubCategory(data: InsertSubCategory): Promise<SubCategory> {
+    const [subCategory] = await db.insert(subCategories).values(data).returning();
+    return subCategory;
+  }
+
+  async updateSubCategory(id: number, data: Partial<InsertSubCategory>): Promise<SubCategory | undefined> {
+    const [subCategory] = await db.update(subCategories).set(data).where(eq(subCategories.id, id)).returning();
+    return subCategory;
+  }
+
+  async getBrands(): Promise<Brand[]> {
+    return db.select().from(brands).orderBy(brands.name);
+  }
+
+  async getBrand(id: number): Promise<Brand | undefined> {
+    const [brand] = await db.select().from(brands).where(eq(brands.id, id));
+    return brand;
+  }
+
+  async createBrand(data: InsertBrand): Promise<Brand> {
+    const [brand] = await db.insert(brands).values(data).returning();
+    return brand;
+  }
+
+  async updateBrand(id: number, data: Partial<InsertBrand>): Promise<Brand | undefined> {
+    const [brand] = await db.update(brands).set(data).where(eq(brands.id, id)).returning();
+    return brand;
+  }
+
+  async getProducts(filters?: { search?: string; makeId?: number; brandId?: number; categoryId?: number; stockStatus?: string }): Promise<ProductWithRelations[]> {
+    let result = await db.query.products.findMany({
+      with: {
+        brand: true,
+        category: true,
+        subCategory: true,
+        make: true,
+        model: true,
+        variant: true,
+        skus: true,
+      },
+      orderBy: (products, { asc }) => [asc(products.name)],
+    });
+
+    if (filters) {
+      if (filters.search) {
+        const search = filters.search.toLowerCase();
+        result = result.filter((p) => 
+          p.name.toLowerCase().includes(search) ||
+          p.skus?.some((s) => s.code.toLowerCase().includes(search))
+        );
+      }
+      if (filters.makeId) {
+        result = result.filter((p) => p.makeId === Number(filters.makeId));
+      }
+      if (filters.brandId) {
+        result = result.filter((p) => p.brandId === Number(filters.brandId));
+      }
+      if (filters.categoryId) {
+        result = result.filter((p) => p.categoryId === Number(filters.categoryId));
+      }
+      if (filters.stockStatus) {
+        result = result.filter((p) => {
+          if (filters.stockStatus === "out") return p.stockQuantity <= 0;
+          if (filters.stockStatus === "low") return p.stockQuantity > 0 && p.stockQuantity <= p.reorderLevel;
+          if (filters.stockStatus === "in") return p.stockQuantity > p.reorderLevel;
+          return true;
+        });
+      }
+    }
+
+    return result;
+  }
+
+  async getProduct(id: number): Promise<ProductWithRelations | undefined> {
+    const result = await db.query.products.findFirst({
+      where: eq(products.id, id),
+      with: {
+        brand: true,
+        category: true,
+        subCategory: true,
+        make: true,
+        model: true,
+        variant: true,
+        skus: true,
+      },
+    });
+    return result;
+  }
+
+  async getLowStockProducts(): Promise<ProductWithRelations[]> {
+    const result = await db.query.products.findMany({
+      where: lte(products.stockQuantity, products.reorderLevel),
+      with: {
+        brand: true,
+        category: true,
+        subCategory: true,
+        make: true,
+        model: true,
+        variant: true,
+        skus: true,
+      },
+      orderBy: (products, { asc }) => [asc(products.stockQuantity)],
+      limit: 10,
+    });
+    return result;
+  }
+
+  async createProduct(data: InsertProduct & { skus: string[]; openingStock: number }): Promise<Product> {
+    const { skus: skuCodes, openingStock, ...productData } = data;
+    
+    const [product] = await db.insert(products).values({
+      ...productData,
+      stockQuantity: openingStock,
+    }).returning();
+
+    for (const code of skuCodes) {
+      await db.insert(skus).values({
+        code,
+        productId: product.id,
+      });
+    }
+
+    return product;
+  }
+
+  async updateProduct(id: number, data: Partial<InsertProduct> & { skus?: string[] }): Promise<Product | undefined> {
+    const { skus: skuCodes, ...productData } = data;
+
+    const [product] = await db.update(products)
+      .set(productData)
+      .where(eq(products.id, id))
+      .returning();
+
+    if (skuCodes) {
+      await db.delete(skus).where(eq(skus.productId, id));
+      for (const code of skuCodes) {
+        await db.insert(skus).values({
+          code,
+          productId: id,
+        });
+      }
+    }
+
+    return product;
+  }
+
+  async updateProductStock(id: number, quantity: number, reason: string): Promise<void> {
+    const product = await this.getProduct(id);
+    if (!product) return;
+
+    await db.insert(stockAdjustments).values({
+      productId: id,
+      previousQuantity: product.stockQuantity,
+      newQuantity: quantity,
+      reason,
+    });
+
+    await db.update(products)
+      .set({ stockQuantity: quantity })
+      .where(eq(products.id, id));
+  }
+
+  async getParties(search?: string): Promise<Party[]> {
+    let result = await db.select().from(parties).orderBy(parties.name);
+    if (search) {
+      const s = search.toLowerCase();
+      result = result.filter((p) => 
+        p.name.toLowerCase().includes(s) ||
+        p.gstin?.toLowerCase().includes(s) ||
+        p.phone?.toLowerCase().includes(s)
+      );
+    }
+    return result;
+  }
+
+  async getParty(id: number): Promise<Party | undefined> {
+    const [party] = await db.select().from(parties).where(eq(parties.id, id));
+    return party;
+  }
+
+  async createParty(data: InsertParty): Promise<Party> {
+    const [party] = await db.insert(parties).values({
+      ...data,
+      currentBalance: data.openingBalance || "0",
+    }).returning();
+    return party;
+  }
+
+  async updateParty(id: number, data: Partial<InsertParty>): Promise<Party | undefined> {
+    const [party] = await db.update(parties).set(data).where(eq(parties.id, id)).returning();
+    return party;
+  }
+
+  async updatePartyBalance(id: number, amount: number): Promise<void> {
+    await db.update(parties)
+      .set({ currentBalance: sql`${parties.currentBalance}::numeric + ${amount}` })
+      .where(eq(parties.id, id));
+  }
+
+  async getAccounts(): Promise<Account[]> {
+    return db.select().from(accounts).orderBy(accounts.name);
+  }
+
+  async getAccount(id: number): Promise<Account | undefined> {
+    const [account] = await db.select().from(accounts).where(eq(accounts.id, id));
+    return account;
+  }
+
+  async createAccount(data: InsertAccount): Promise<Account> {
+    if (data.isDefault) {
+      await db.update(accounts)
+        .set({ isDefault: false })
+        .where(eq(accounts.type, data.type));
+    }
+    const [account] = await db.insert(accounts).values(data).returning();
+    return account;
+  }
+
+  async updateAccount(id: number, data: Partial<InsertAccount>): Promise<Account | undefined> {
+    if (data.isDefault) {
+      const existing = await this.getAccount(id);
+      if (existing) {
+        await db.update(accounts)
+          .set({ isDefault: false })
+          .where(eq(accounts.type, existing.type));
+      }
+    }
+    const [account] = await db.update(accounts).set(data).where(eq(accounts.id, id)).returning();
+    return account;
+  }
+
+  async updateAccountBalance(id: number, amount: number): Promise<void> {
+    await db.update(accounts)
+      .set({ balance: sql`${accounts.balance}::numeric + ${amount}` })
+      .where(eq(accounts.id, id));
+  }
+
+  async getInvoices(filters?: { partyId?: number; status?: string }): Promise<InvoiceWithRelations[]> {
+    let result = await db.query.invoices.findMany({
+      with: {
+        party: true,
+        items: true,
+      },
+      orderBy: (invoices, { desc }) => [desc(invoices.createdAt)],
+    });
+
+    if (filters) {
+      if (filters.partyId) {
+        result = result.filter((i) => i.partyId === Number(filters.partyId));
+      }
+      if (filters.status) {
+        result = result.filter((i) => i.status === filters.status);
+      }
+    }
+
+    return result;
+  }
+
+  async getRecentInvoices(limit = 10): Promise<Invoice[]> {
+    return db.select().from(invoices)
+      .orderBy(sql`${invoices.createdAt} DESC`)
+      .limit(limit);
+  }
+
+  async getInvoice(id: number): Promise<InvoiceWithRelations | undefined> {
+    const result = await db.query.invoices.findFirst({
+      where: eq(invoices.id, id),
+      with: {
+        party: true,
+        items: true,
+      },
+    });
+    return result;
+  }
+
+  async createInvoice(data: InsertInvoice, items: Omit<InsertInvoiceItem, 'invoiceId'>[]): Promise<Invoice> {
+    const [invoice] = await db.insert(invoices).values(data).returning();
+
+    for (const item of items) {
+      await db.insert(invoiceItems).values({
+        ...item,
+        invoiceId: invoice.id,
+      });
+
+      const product = await this.getProduct(item.productId);
+      if (product) {
+        await this.updateProductStock(
+          item.productId,
+          product.stockQuantity - item.quantity,
+          `Sold via Invoice ${invoice.invoiceNumber}`
+        );
+      }
+    }
+
+    if (data.accountId && parseFloat(data.receivedAmount) > 0) {
+      await this.updateAccountBalance(data.accountId, parseFloat(data.receivedAmount));
+    }
+
+    if (data.partyId && parseFloat(data.balanceAmount) > 0) {
+      await this.updatePartyBalance(data.partyId, parseFloat(data.balanceAmount));
+    }
+
+    return invoice;
+  }
+
+  async updateInvoiceStatus(id: number, status: string, receivedAmount: string, balanceAmount: string): Promise<void> {
+    await db.update(invoices)
+      .set({ status, receivedAmount, balanceAmount })
+      .where(eq(invoices.id, id));
+  }
+
+  async getNextInvoiceNumber(financialYear: string): Promise<string> {
+    const [result] = await db.select({ count: sql<number>`COUNT(*)` })
+      .from(invoices)
+      .where(eq(invoices.financialYear, financialYear));
+    
+    const count = (result?.count || 0) + 1;
+    return `INV/${financialYear}/${count.toString().padStart(5, "0")}`;
+  }
+
+  async createPayment(data: InsertPayment): Promise<Payment> {
+    const [payment] = await db.insert(payments).values(data).returning();
+
+    if (data.accountId) {
+      await this.updateAccountBalance(data.accountId, parseFloat(data.amount));
+    }
+
+    await this.updatePartyBalance(data.partyId, -parseFloat(data.amount));
+
+    if (data.invoiceId) {
+      const invoice = await this.getInvoice(data.invoiceId);
+      if (invoice) {
+        const newReceived = parseFloat(invoice.receivedAmount) + parseFloat(data.amount);
+        const newBalance = parseFloat(invoice.totalAmount) - newReceived;
+        const status = newBalance <= 0 ? "paid" : "partial";
+        await this.updateInvoiceStatus(
+          data.invoiceId,
+          status,
+          newReceived.toString(),
+          Math.max(0, newBalance).toString()
+        );
+      }
+    }
+
+    return payment;
+  }
+
+  async getDashboardStats(): Promise<{
+    salesToday: string;
+    totalOutstanding: string;
+    lowStockCount: number;
+    totalInventoryValue: string;
+  }> {
+    const today = new Date().toISOString().split("T")[0];
+    
+    const [salesTodayResult] = await db.select({
+      total: sql<string>`COALESCE(SUM(${invoices.totalAmount}::numeric), 0)`,
+    }).from(invoices).where(eq(invoices.invoiceDate, today));
+
+    const [outstandingResult] = await db.select({
+      total: sql<string>`COALESCE(SUM(${parties.currentBalance}::numeric), 0)`,
+    }).from(parties).where(sql`${parties.currentBalance}::numeric > 0`);
+
+    const [lowStockResult] = await db.select({
+      count: sql<number>`COUNT(*)`,
+    }).from(products).where(lte(products.stockQuantity, products.reorderLevel));
+
+    const [inventoryResult] = await db.select({
+      total: sql<string>`COALESCE(SUM(${products.stockQuantity} * ${products.purchasePrice}::numeric), 0)`,
+    }).from(products);
+
+    return {
+      salesToday: salesTodayResult?.total || "0",
+      totalOutstanding: outstandingResult?.total || "0",
+      lowStockCount: lowStockResult?.count || 0,
+      totalInventoryValue: inventoryResult?.total || "0",
+    };
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();

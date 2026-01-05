@@ -1,18 +1,312 @@
-import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { sql, relations } from "drizzle-orm";
+import { pgTable, text, varchar, integer, decimal, boolean, timestamp, date } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+// ============= VEHICLE HIERARCHY =============
+export const makes = pgTable("makes", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  name: text("name").notNull().unique(),
+  isActive: boolean("is_active").notNull().default(true),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const makesRelations = relations(makes, ({ many }) => ({
+  models: many(models),
+}));
+
+export const models = pgTable("models", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  name: text("name").notNull(),
+  makeId: integer("make_id").notNull().references(() => makes.id),
+  isActive: boolean("is_active").notNull().default(true),
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
+export const modelsRelations = relations(models, ({ one, many }) => ({
+  make: one(makes, { fields: [models.makeId], references: [makes.id] }),
+  variants: many(variants),
+}));
+
+export const variants = pgTable("variants", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  name: text("name").notNull(),
+  modelId: integer("model_id").notNull().references(() => models.id),
+  isActive: boolean("is_active").notNull().default(true),
+});
+
+export const variantsRelations = relations(variants, ({ one }) => ({
+  model: one(models, { fields: [variants.modelId], references: [models.id] }),
+}));
+
+// ============= CATEGORY HIERARCHY =============
+export const categories = pgTable("categories", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  name: text("name").notNull().unique(),
+  isActive: boolean("is_active").notNull().default(true),
+});
+
+export const categoriesRelations = relations(categories, ({ many }) => ({
+  subCategories: many(subCategories),
+}));
+
+export const subCategories = pgTable("sub_categories", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  name: text("name").notNull(),
+  categoryId: integer("category_id").notNull().references(() => categories.id),
+  isActive: boolean("is_active").notNull().default(true),
+});
+
+export const subCategoriesRelations = relations(subCategories, ({ one }) => ({
+  category: one(categories, { fields: [subCategories.categoryId], references: [categories.id] }),
+}));
+
+// ============= BRAND MASTER =============
+export const brands = pgTable("brands", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  name: text("name").notNull().unique(),
+  isOem: boolean("is_oem").notNull().default(false),
+  isActive: boolean("is_active").notNull().default(true),
+});
+
+// ============= PRODUCTS & SKUs =============
+export const products = pgTable("products", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  name: text("name").notNull(),
+  brandId: integer("brand_id").notNull().references(() => brands.id),
+  categoryId: integer("category_id").notNull().references(() => categories.id),
+  subCategoryId: integer("sub_category_id").notNull().references(() => subCategories.id),
+  makeId: integer("make_id").notNull().references(() => makes.id),
+  modelId: integer("model_id").notNull().references(() => models.id),
+  variantId: integer("variant_id").notNull().references(() => variants.id),
+  hsCode: text("hs_code").notNull(),
+  gstPercent: decimal("gst_percent", { precision: 5, scale: 2 }).notNull(),
+  purchasePrice: decimal("purchase_price", { precision: 12, scale: 2 }).notNull(),
+  salePrice: decimal("sale_price", { precision: 12, scale: 2 }).notNull(),
+  stockQuantity: integer("stock_quantity").notNull().default(0),
+  reorderLevel: integer("reorder_level").notNull().default(5),
+  isActive: boolean("is_active").notNull().default(true),
+});
+
+export const productsRelations = relations(products, ({ one, many }) => ({
+  brand: one(brands, { fields: [products.brandId], references: [brands.id] }),
+  category: one(categories, { fields: [products.categoryId], references: [categories.id] }),
+  subCategory: one(subCategories, { fields: [products.subCategoryId], references: [subCategories.id] }),
+  make: one(makes, { fields: [products.makeId], references: [makes.id] }),
+  model: one(models, { fields: [products.modelId], references: [models.id] }),
+  variant: one(variants, { fields: [products.variantId], references: [variants.id] }),
+  skus: many(skus),
+}));
+
+export const skus = pgTable("skus", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  code: text("code").notNull().unique(),
+  productId: integer("product_id").notNull().references(() => products.id),
+  isActive: boolean("is_active").notNull().default(true),
+});
+
+export const skusRelations = relations(skus, ({ one }) => ({
+  product: one(products, { fields: [skus.productId], references: [products.id] }),
+}));
+
+// ============= PARTY (CUSTOMER) MANAGEMENT =============
+export const parties = pgTable("parties", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  name: text("name").notNull(),
+  gstin: text("gstin"),
+  address: text("address"),
+  phone: text("phone"),
+  creditLimit: decimal("credit_limit", { precision: 12, scale: 2 }).notNull().default("0"),
+  openingBalance: decimal("opening_balance", { precision: 12, scale: 2 }).notNull().default("0"),
+  currentBalance: decimal("current_balance", { precision: 12, scale: 2 }).notNull().default("0"),
+  isActive: boolean("is_active").notNull().default(true),
+});
+
+export const partiesRelations = relations(parties, ({ many }) => ({
+  invoices: many(invoices),
+  payments: many(payments),
+}));
+
+// ============= ACCOUNTS (CASH & BANK) =============
+export const accounts = pgTable("accounts", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  name: text("name").notNull(),
+  type: text("type").notNull(), // 'cash' or 'bank'
+  bankName: text("bank_name"),
+  accountNumber: text("account_number"),
+  ifscCode: text("ifsc_code"),
+  balance: decimal("balance", { precision: 14, scale: 2 }).notNull().default("0"),
+  isDefault: boolean("is_default").notNull().default(false),
+  isActive: boolean("is_active").notNull().default(true),
+});
+
+// ============= INVOICES =============
+export const invoices = pgTable("invoices", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  invoiceNumber: text("invoice_number").notNull().unique(),
+  invoiceDate: date("invoice_date").notNull(),
+  partyId: integer("party_id").references(() => parties.id),
+  partyName: text("party_name").notNull(),
+  isCashSale: boolean("is_cash_sale").notNull().default(true),
+  subtotal: decimal("subtotal", { precision: 14, scale: 2 }).notNull(),
+  cgstAmount: decimal("cgst_amount", { precision: 12, scale: 2 }).notNull(),
+  sgstAmount: decimal("sgst_amount", { precision: 12, scale: 2 }).notNull(),
+  totalAmount: decimal("total_amount", { precision: 14, scale: 2 }).notNull(),
+  receivedAmount: decimal("received_amount", { precision: 14, scale: 2 }).notNull().default("0"),
+  balanceAmount: decimal("balance_amount", { precision: 14, scale: 2 }).notNull(),
+  paymentMode: text("payment_mode").notNull(), // 'cash', 'bank', 'split'
+  accountId: integer("account_id").references(() => accounts.id),
+  status: text("status").notNull().default("pending"), // 'pending', 'partial', 'paid'
+  financialYear: text("financial_year").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const invoicesRelations = relations(invoices, ({ one, many }) => ({
+  party: one(parties, { fields: [invoices.partyId], references: [parties.id] }),
+  account: one(accounts, { fields: [invoices.accountId], references: [accounts.id] }),
+  items: many(invoiceItems),
+  payments: many(payments),
+}));
+
+export const invoiceItems = pgTable("invoice_items", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  invoiceId: integer("invoice_id").notNull().references(() => invoices.id),
+  productId: integer("product_id").notNull().references(() => products.id),
+  skuCode: text("sku_code"),
+  productName: text("product_name").notNull(),
+  quantity: integer("quantity").notNull(),
+  unitPrice: decimal("unit_price", { precision: 12, scale: 2 }).notNull(),
+  gstPercent: decimal("gst_percent", { precision: 5, scale: 2 }).notNull(),
+  taxableAmount: decimal("taxable_amount", { precision: 12, scale: 2 }).notNull(),
+  cgstAmount: decimal("cgst_amount", { precision: 10, scale: 2 }).notNull(),
+  sgstAmount: decimal("sgst_amount", { precision: 10, scale: 2 }).notNull(),
+  totalAmount: decimal("total_amount", { precision: 12, scale: 2 }).notNull(),
+});
+
+export const invoiceItemsRelations = relations(invoiceItems, ({ one }) => ({
+  invoice: one(invoices, { fields: [invoiceItems.invoiceId], references: [invoices.id] }),
+  product: one(products, { fields: [invoiceItems.productId], references: [products.id] }),
+}));
+
+// ============= PAYMENTS =============
+export const payments = pgTable("payments", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  partyId: integer("party_id").notNull().references(() => parties.id),
+  invoiceId: integer("invoice_id").references(() => invoices.id),
+  amount: decimal("amount", { precision: 14, scale: 2 }).notNull(),
+  paymentMode: text("payment_mode").notNull(),
+  accountId: integer("account_id").references(() => accounts.id),
+  paymentDate: date("payment_date").notNull(),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const paymentsRelations = relations(payments, ({ one }) => ({
+  party: one(parties, { fields: [payments.partyId], references: [parties.id] }),
+  invoice: one(invoices, { fields: [payments.invoiceId], references: [invoices.id] }),
+  account: one(accounts, { fields: [payments.accountId], references: [accounts.id] }),
+}));
+
+// ============= STOCK ADJUSTMENTS (AUDIT TRAIL) =============
+export const stockAdjustments = pgTable("stock_adjustments", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  productId: integer("product_id").notNull().references(() => products.id),
+  previousQuantity: integer("previous_quantity").notNull(),
+  newQuantity: integer("new_quantity").notNull(),
+  reason: text("reason").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const stockAdjustmentsRelations = relations(stockAdjustments, ({ one }) => ({
+  product: one(products, { fields: [stockAdjustments.productId], references: [products.id] }),
+}));
+
+// ============= INSERT SCHEMAS =============
+export const insertMakeSchema = createInsertSchema(makes).omit({ id: true });
+export const insertModelSchema = createInsertSchema(models).omit({ id: true });
+export const insertVariantSchema = createInsertSchema(variants).omit({ id: true });
+export const insertCategorySchema = createInsertSchema(categories).omit({ id: true });
+export const insertSubCategorySchema = createInsertSchema(subCategories).omit({ id: true });
+export const insertBrandSchema = createInsertSchema(brands).omit({ id: true });
+export const insertProductSchema = createInsertSchema(products).omit({ id: true, stockQuantity: true });
+export const insertSkuSchema = createInsertSchema(skus).omit({ id: true });
+export const insertPartySchema = createInsertSchema(parties).omit({ id: true, currentBalance: true });
+export const insertAccountSchema = createInsertSchema(accounts).omit({ id: true, balance: true });
+export const insertInvoiceSchema = createInsertSchema(invoices).omit({ id: true, createdAt: true });
+export const insertInvoiceItemSchema = createInsertSchema(invoiceItems).omit({ id: true });
+export const insertPaymentSchema = createInsertSchema(payments).omit({ id: true, createdAt: true });
+export const insertStockAdjustmentSchema = createInsertSchema(stockAdjustments).omit({ id: true, createdAt: true });
+
+// ============= TYPES =============
+export type Make = typeof makes.$inferSelect;
+export type InsertMake = z.infer<typeof insertMakeSchema>;
+export type Model = typeof models.$inferSelect;
+export type InsertModel = z.infer<typeof insertModelSchema>;
+export type Variant = typeof variants.$inferSelect;
+export type InsertVariant = z.infer<typeof insertVariantSchema>;
+export type Category = typeof categories.$inferSelect;
+export type InsertCategory = z.infer<typeof insertCategorySchema>;
+export type SubCategory = typeof subCategories.$inferSelect;
+export type InsertSubCategory = z.infer<typeof insertSubCategorySchema>;
+export type Brand = typeof brands.$inferSelect;
+export type InsertBrand = z.infer<typeof insertBrandSchema>;
+export type Product = typeof products.$inferSelect;
+export type InsertProduct = z.infer<typeof insertProductSchema>;
+export type Sku = typeof skus.$inferSelect;
+export type InsertSku = z.infer<typeof insertSkuSchema>;
+export type Party = typeof parties.$inferSelect;
+export type InsertParty = z.infer<typeof insertPartySchema>;
+export type Account = typeof accounts.$inferSelect;
+export type InsertAccount = z.infer<typeof insertAccountSchema>;
+export type Invoice = typeof invoices.$inferSelect;
+export type InsertInvoice = z.infer<typeof insertInvoiceSchema>;
+export type InvoiceItem = typeof invoiceItems.$inferSelect;
+export type InsertInvoiceItem = z.infer<typeof insertInvoiceItemSchema>;
+export type Payment = typeof payments.$inferSelect;
+export type InsertPayment = z.infer<typeof insertPaymentSchema>;
+export type StockAdjustment = typeof stockAdjustments.$inferSelect;
+export type InsertStockAdjustment = z.infer<typeof insertStockAdjustmentSchema>;
+
+// ============= EXTENDED TYPES FOR FRONTEND =============
+export type ProductWithRelations = Product & {
+  brand?: Brand;
+  category?: Category;
+  subCategory?: SubCategory;
+  make?: Make;
+  model?: Model;
+  variant?: Variant;
+  skus?: Sku[];
+};
+
+export type InvoiceWithRelations = Invoice & {
+  party?: Party | null;
+  items?: InvoiceItem[];
+};
+
+export type ModelWithMake = Model & {
+  make?: Make;
+};
+
+export type VariantWithModel = Variant & {
+  model?: ModelWithMake;
+};
+
+export type SubCategoryWithCategory = SubCategory & {
+  category?: Category;
+};
+
+// Cart types for frontend
+export interface CartItem {
+  productId: number;
+  product: ProductWithRelations;
+  skuCode?: string;
+  quantity: number;
+  unitPrice: string;
+  gstPercent: string;
+}
+
+// Dashboard stats
+export interface DashboardStats {
+  salesToday: string;
+  totalOutstanding: string;
+  lowStockCount: number;
+  totalInventoryValue: string;
+}

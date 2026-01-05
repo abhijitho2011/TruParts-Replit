@@ -1,0 +1,174 @@
+import { Link, useLocation } from "wouter";
+import {
+  LayoutDashboard,
+  Package,
+  ShoppingCart,
+  Users,
+  Settings,
+  Car,
+  Tags,
+  BadgeCheck,
+  Layers,
+  Wallet,
+  ChevronDown,
+} from "lucide-react";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubItem,
+  SidebarMenuSubButton,
+  SidebarHeader,
+  SidebarFooter,
+} from "@/components/ui/sidebar";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { useState } from "react";
+
+const mainNavItems = [
+  { title: "Dashboard", url: "/", icon: LayoutDashboard },
+  { title: "Inventory", url: "/inventory", icon: Package },
+  { title: "Sales", url: "/sales", icon: ShoppingCart },
+  { title: "Parties", url: "/parties", icon: Users },
+];
+
+const settingsItems = [
+  {
+    title: "Inventory Settings",
+    icon: Package,
+    children: [
+      { title: "Car Makes", url: "/settings/makes", icon: Car },
+      { title: "Models", url: "/settings/models", icon: Car },
+      { title: "Variants", url: "/settings/variants", icon: Car },
+      { title: "Categories", url: "/settings/categories", icon: Layers },
+      { title: "Brands", url: "/settings/brands", icon: BadgeCheck },
+    ],
+  },
+  {
+    title: "Accounts",
+    icon: Wallet,
+    children: [
+      { title: "Cash & Bank", url: "/settings/accounts", icon: Wallet },
+    ],
+  },
+];
+
+export function AppSidebar() {
+  const [location] = useLocation();
+  const [openSettings, setOpenSettings] = useState<string[]>([]);
+
+  const toggleSetting = (title: string) => {
+    setOpenSettings((prev) =>
+      prev.includes(title)
+        ? prev.filter((t) => t !== title)
+        : [...prev, title]
+    );
+  };
+
+  return (
+    <Sidebar>
+      <SidebarHeader className="border-b border-sidebar-border p-4">
+        <Link href="/" className="flex items-center gap-2">
+          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-primary-foreground font-bold text-sm">
+            TP
+          </div>
+          <div className="flex flex-col">
+            <span className="font-semibold text-base" data-testid="text-app-name">TruParts</span>
+            <span className="text-xs text-muted-foreground">ERP System</span>
+          </div>
+        </Link>
+      </SidebarHeader>
+
+      <SidebarContent className="px-2">
+        <SidebarGroup>
+          <SidebarGroupLabel className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Main Menu
+          </SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {mainNavItems.map((item) => (
+                <SidebarMenuItem key={item.title}>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={location === item.url}
+                    data-testid={`nav-${item.title.toLowerCase()}`}
+                  >
+                    <Link href={item.url}>
+                      <item.icon className="h-4 w-4" />
+                      <span>{item.title}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Settings
+          </SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {settingsItems.map((item) => (
+                <Collapsible
+                  key={item.title}
+                  open={openSettings.includes(item.title)}
+                  onOpenChange={() => toggleSetting(item.title)}
+                >
+                  <SidebarMenuItem>
+                    <CollapsibleTrigger asChild>
+                      <SidebarMenuButton data-testid={`nav-${item.title.toLowerCase().replace(/\s+/g, '-')}`}>
+                        <item.icon className="h-4 w-4" />
+                        <span>{item.title}</span>
+                        <ChevronDown
+                          className={`ml-auto h-4 w-4 transition-transform ${
+                            openSettings.includes(item.title) ? "rotate-180" : ""
+                          }`}
+                        />
+                      </SidebarMenuButton>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <SidebarMenuSub>
+                        {item.children.map((child) => (
+                          <SidebarMenuSubItem key={child.title}>
+                            <SidebarMenuSubButton
+                              asChild
+                              isActive={location === child.url}
+                            >
+                              <Link href={child.url} data-testid={`nav-${child.title.toLowerCase().replace(/\s+/g, '-')}`}>
+                                <child.icon className="h-3 w-3" />
+                                <span>{child.title}</span>
+                              </Link>
+                            </SidebarMenuSubButton>
+                          </SidebarMenuSubItem>
+                        ))}
+                      </SidebarMenuSub>
+                    </CollapsibleContent>
+                  </SidebarMenuItem>
+                </Collapsible>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+
+      <SidebarFooter className="border-t border-sidebar-border p-4">
+        <div className="text-xs text-muted-foreground">
+          <span>FY 2025-26</span>
+          <span className="mx-2">|</span>
+          <span>INR</span>
+        </div>
+      </SidebarFooter>
+    </Sidebar>
+  );
+}

@@ -1,0 +1,667 @@
+import { useState, useMemo } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import {
+  Search,
+  ShoppingCart,
+  Plus,
+  Minus,
+  Trash2,
+  Receipt,
+  User,
+  CreditCard,
+  Banknote,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Separator } from "@/components/ui/separator";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import {
+  formatCurrency,
+  calculateGstFromInclusive,
+  getCurrentFinancialYear,
+} from "@/lib/utils";
+import type {
+  ProductWithRelations,
+  Party,
+  Account,
+  CartItem,
+} from "@shared/schema";
+
+function ProductSearch({
+  onAddToCart,
+}: {
+  onAddToCart: (product: ProductWithRelations) => void;
+}) {
+  const [search, setSearch] = useState("");
+
+  const { data: products, isLoading } = useQuery<ProductWithRelations[]>({
+    queryKey: ["/api/products", search],
+    queryFn: async () => {
+      const url = search ? `/api/products?search=${encodeURIComponent(search)}` : "/api/products";
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch products");
+      return res.json();
+    },
+    enabled: search.length >= 2,
+  });
+
+  return (
+    <div className="space-y-4">
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input
+          placeholder="Search by SKU or product name... (min 2 chars)"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="pl-9 h-12 text-base"
+          data-testid="input-product-search"
+        />
+      </div>
+
+      {search.length >= 2 && (
+        <Card>
+          <CardContent className="p-0 max-h-[400px] overflow-y-auto">
+            {isLoading ? (
+              <div className="p-4 space-y-3">
+                {[...Array(3)].map((_, i) => (
+                  <Skeleton key={i} className="h-16 w-full" />
+                ))}
+              </div>
+            ) : !products || products.length === 0 ? (
+              <div className="p-8 text-center text-muted-foreground">
+                <p>No products found</p>
+              </div>
+            ) : (
+              <div className="divide-y">
+                {products.map((product) => (
+                  <div
+                    key={product.id}
+                    className="flex items-center justify-between p-4 hover-elevate cursor-pointer"
+                    onClick={() => {
+                      if (product.stockQuantity > 0) {
+                        onAddToCart(product);
+                        setSearch("");
+                      }
+                    }}
+                    data-testid={`search-result-${product.id}`}
+                  >
+                    <div className="flex-1">
+                      <p className="font-medium">{product.name}</p>
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="text-xs text-muted-foreground">
+                          {product.brand?.name}
+                        </span>
+                        {product.skus?.slice(0, 2).map((sku) => (
+                          <Badge
+                            key={sku.id}
+                            variant="outline"
+                            className="font-mono text-xs"
+                          >
+                            {sku.code}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-mono font-medium">
+                        {formatCurrency(product.salePrice)}
+                      </p>
+                      <p
+                        className={`text-xs ${
+                          product.stockQuantity > 0
+                            ? "text-green-600"
+                            : "text-red-600"
+                        }`}
+                      >
+                        Stock: {product.stockQuantity}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function CartView({
+  cart,
+  updateQuantity,
+  removeItem,
+}: {
+  cart: CartItem[];
+  updateQuantity: (productId: number, quantity: number) => void;
+  removeItem: (productId: number) => void;
+}) {
+  if (cart.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center py-12 text-center">
+        <ShoppingCart className="h-16 w-16 text-muted-foreground/50 mb-4" />
+        <h3 className="text-lg font-medium">Cart is empty</h3>
+        <p className="text-sm text-muted-foreground mt-1">
+          Search and add products to start billing
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      {cart.map((item) => (
+        <div
+          key={item.productId}
+          className="flex items-center gap-4 p-3 rounded-md bg-muted/30"
+          data-testid={`cart-item-${item.productId}`}
+        >
+          <div className="flex-1 min-w-0">
+            <p className="font-medium text-sm truncate">{item.product.name}</p>
+            <p className="text-xs text-muted-foreground">
+              {formatCurrency(item.unitPrice)} x {item.quantity}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-8 w-8"
+              onClick={() => updateQuantity(item.productId, item.quantity - 1)}
+              disabled={item.quantity <= 1}
+              data-testid={`button-decrease-${item.productId}`}
+            >
+              <Minus className="h-3 w-3" />
+            </Button>
+            <span className="w-8 text-center font-mono text-sm">
+              {item.quantity}
+            </span>
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-8 w-8"
+              onClick={() => updateQuantity(item.productId, item.quantity + 1)}
+              disabled={item.quantity >= item.product.stockQuantity}
+              data-testid={`button-increase-${item.productId}`}
+            >
+              <Plus className="h-3 w-3" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-destructive"
+              onClick={() => removeItem(item.productId)}
+              data-testid={`button-remove-${item.productId}`}
+            >
+              <Trash2 className="h-3 w-3" />
+            </Button>
+          </div>
+          <div className="w-24 text-right">
+            <span className="font-mono font-medium">
+              {formatCurrency(
+                parseFloat(item.unitPrice) * item.quantity
+              )}
+            </span>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PaymentDialog({
+  open,
+  onOpenChange,
+  cart,
+  onComplete,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  cart: CartItem[];
+  onComplete: () => void;
+}) {
+  const { toast } = useToast();
+  const [partyType, setPartyType] = useState<"cash" | "party">("cash");
+  const [selectedPartyId, setSelectedPartyId] = useState<string>("");
+  const [paymentMode, setPaymentMode] = useState<"cash" | "bank">("cash");
+  const [receivedAmount, setReceivedAmount] = useState("");
+
+  const { data: parties } = useQuery<Party[]>({
+    queryKey: ["/api/parties"],
+  });
+
+  const { data: accounts } = useQuery<Account[]>({
+    queryKey: ["/api/accounts"],
+  });
+
+  const totals = useMemo(() => {
+    let subtotal = 0;
+    let totalCgst = 0;
+    let totalSgst = 0;
+
+    cart.forEach((item) => {
+      const lineTotal = parseFloat(item.unitPrice) * item.quantity;
+      const gstBreakup = calculateGstFromInclusive(lineTotal, item.gstPercent);
+      subtotal += gstBreakup.taxableAmount;
+      totalCgst += gstBreakup.cgst;
+      totalSgst += gstBreakup.sgst;
+    });
+
+    return {
+      subtotal: Math.round(subtotal * 100) / 100,
+      cgst: Math.round(totalCgst * 100) / 100,
+      sgst: Math.round(totalSgst * 100) / 100,
+      total: Math.round((subtotal + totalCgst + totalSgst) * 100) / 100,
+    };
+  }, [cart]);
+
+  const selectedAccount = accounts?.find(
+    (a) => a.type === paymentMode && a.isDefault
+  );
+
+  const createInvoiceMutation = useMutation({
+    mutationFn: async () => {
+      const items = cart.map((item) => {
+        const lineTotal = parseFloat(item.unitPrice) * item.quantity;
+        const gstBreakup = calculateGstFromInclusive(lineTotal, item.gstPercent);
+        return {
+          productId: item.productId,
+          skuCode: item.skuCode,
+          productName: item.product.name,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          gstPercent: item.gstPercent,
+          taxableAmount: gstBreakup.taxableAmount.toString(),
+          cgstAmount: gstBreakup.cgst.toString(),
+          sgstAmount: gstBreakup.sgst.toString(),
+          totalAmount: lineTotal.toString(),
+        };
+      });
+
+      const selectedParty = parties?.find(
+        (p) => p.id.toString() === selectedPartyId
+      );
+
+      return apiRequest("POST", "/api/invoices", {
+        invoiceDate: new Date().toISOString().split("T")[0],
+        partyId: partyType === "party" ? parseInt(selectedPartyId) : null,
+        partyName: partyType === "party" ? selectedParty?.name : "Cash Sale",
+        isCashSale: partyType === "cash",
+        subtotal: totals.subtotal.toString(),
+        cgstAmount: totals.cgst.toString(),
+        sgstAmount: totals.sgst.toString(),
+        totalAmount: totals.total.toString(),
+        receivedAmount: receivedAmount || totals.total.toString(),
+        balanceAmount: (
+          totals.total - parseFloat(receivedAmount || totals.total.toString())
+        ).toString(),
+        paymentMode,
+        accountId: selectedAccount?.id,
+        financialYear: getCurrentFinancialYear(),
+        items,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/products"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard"] });
+      toast({ title: "Invoice created successfully" });
+      onComplete();
+      onOpenChange(false);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to create invoice",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const canProceed =
+    partyType === "cash" ||
+    (partyType === "party" && selectedPartyId);
+
+  const isCreditAllowed =
+    partyType === "party" && parseFloat(receivedAmount || "0") < totals.total;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Receipt className="h-5 w-5" />
+            Complete Sale
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-6">
+          <div>
+            <Label className="text-sm font-medium">Party Type</Label>
+            <RadioGroup
+              value={partyType}
+              onValueChange={(v) => setPartyType(v as "cash" | "party")}
+              className="flex gap-4 mt-2"
+            >
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="cash" id="cash" />
+                <Label htmlFor="cash" className="cursor-pointer">
+                  Cash Sale
+                </Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="party" id="party" />
+                <Label htmlFor="party" className="cursor-pointer">
+                  Registered Party
+                </Label>
+              </div>
+            </RadioGroup>
+          </div>
+
+          {partyType === "party" && (
+            <div>
+              <Label>Select Party</Label>
+              <Select
+                value={selectedPartyId}
+                onValueChange={setSelectedPartyId}
+              >
+                <SelectTrigger className="mt-2" data-testid="select-party">
+                  <SelectValue placeholder="Choose party" />
+                </SelectTrigger>
+                <SelectContent>
+                  {parties?.map((party) => (
+                    <SelectItem key={party.id} value={party.id.toString()}>
+                      <div className="flex items-center gap-2">
+                        <User className="h-4 w-4" />
+                        {party.name}
+                        {party.gstin && (
+                          <span className="text-xs text-muted-foreground">
+                            ({party.gstin})
+                          </span>
+                        )}
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          <Separator />
+
+          <div className="space-y-2">
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Taxable Amount</span>
+              <span className="font-mono">{formatCurrency(totals.subtotal)}</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">CGST</span>
+              <span className="font-mono">{formatCurrency(totals.cgst)}</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">SGST</span>
+              <span className="font-mono">{formatCurrency(totals.sgst)}</span>
+            </div>
+            <Separator />
+            <div className="flex justify-between text-lg font-semibold">
+              <span>Total</span>
+              <span className="font-mono" data-testid="text-total-amount">
+                {formatCurrency(totals.total)}
+              </span>
+            </div>
+          </div>
+
+          <Separator />
+
+          <div>
+            <Label className="text-sm font-medium">Payment Mode</Label>
+            <RadioGroup
+              value={paymentMode}
+              onValueChange={(v) => setPaymentMode(v as "cash" | "bank")}
+              className="flex gap-4 mt-2"
+            >
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="cash" id="pay-cash" />
+                <Label
+                  htmlFor="pay-cash"
+                  className="flex items-center gap-2 cursor-pointer"
+                >
+                  <Banknote className="h-4 w-4" />
+                  Cash
+                </Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="bank" id="pay-bank" />
+                <Label
+                  htmlFor="pay-bank"
+                  className="flex items-center gap-2 cursor-pointer"
+                >
+                  <CreditCard className="h-4 w-4" />
+                  Bank
+                </Label>
+              </div>
+            </RadioGroup>
+          </div>
+
+          <div>
+            <Label>Amount Received</Label>
+            <Input
+              type="number"
+              step="0.01"
+              placeholder={totals.total.toString()}
+              value={receivedAmount}
+              onChange={(e) => setReceivedAmount(e.target.value)}
+              className="mt-2 font-mono"
+              data-testid="input-received-amount"
+            />
+            {isCreditAllowed && (
+              <p className="text-xs text-orange-600 mt-1">
+                Balance of{" "}
+                {formatCurrency(
+                  totals.total - parseFloat(receivedAmount || "0")
+                )}{" "}
+                will be added to party ledger
+              </p>
+            )}
+            {partyType === "cash" &&
+              receivedAmount &&
+              parseFloat(receivedAmount) < totals.total && (
+                <p className="text-xs text-destructive mt-1">
+                  Cash sales require full payment
+                </p>
+              )}
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button
+            onClick={() => createInvoiceMutation.mutate()}
+            disabled={
+              !canProceed ||
+              createInvoiceMutation.isPending ||
+              (partyType === "cash" &&
+                receivedAmount &&
+                parseFloat(receivedAmount) < totals.total)
+            }
+            data-testid="button-complete-sale"
+          >
+            {createInvoiceMutation.isPending ? "Processing..." : "Complete Sale"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export default function Sales() {
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
+
+  const addToCart = (product: ProductWithRelations) => {
+    setCart((prev) => {
+      const existing = prev.find((item) => item.productId === product.id);
+      if (existing) {
+        if (existing.quantity < product.stockQuantity) {
+          return prev.map((item) =>
+            item.productId === product.id
+              ? { ...item, quantity: item.quantity + 1 }
+              : item
+          );
+        }
+        return prev;
+      }
+      return [
+        ...prev,
+        {
+          productId: product.id,
+          product,
+          skuCode: product.skus?.[0]?.code,
+          quantity: 1,
+          unitPrice: product.salePrice,
+          gstPercent: product.gstPercent,
+        },
+      ];
+    });
+  };
+
+  const updateQuantity = (productId: number, quantity: number) => {
+    if (quantity < 1) return;
+    setCart((prev) =>
+      prev.map((item) =>
+        item.productId === productId ? { ...item, quantity } : item
+      )
+    );
+  };
+
+  const removeItem = (productId: number) => {
+    setCart((prev) => prev.filter((item) => item.productId !== productId));
+  };
+
+  const clearCart = () => {
+    setCart([]);
+  };
+
+  const cartTotal = useMemo(() => {
+    return cart.reduce(
+      (sum, item) => sum + parseFloat(item.unitPrice) * item.quantity,
+      0
+    );
+  }, [cart]);
+
+  return (
+    <div className="h-full flex flex-col lg:flex-row gap-6">
+      <div className="flex-1 lg:w-2/3 space-y-6">
+        <div>
+          <h1 className="text-2xl font-semibold" data-testid="text-page-title">Sales</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Create new invoice
+          </p>
+        </div>
+
+        <ProductSearch onAddToCart={addToCart} />
+
+        <Card className="flex-1">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 pb-4">
+            <CardTitle className="text-lg font-semibold flex items-center gap-2">
+              <ShoppingCart className="h-5 w-5" />
+              Cart ({cart.length} items)
+            </CardTitle>
+            {cart.length > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearCart}
+                className="text-destructive"
+                data-testid="button-clear-cart"
+              >
+                Clear All
+              </Button>
+            )}
+          </CardHeader>
+          <CardContent>
+            <CartView
+              cart={cart}
+              updateQuantity={updateQuantity}
+              removeItem={removeItem}
+            />
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="lg:w-1/3">
+        <Card className="sticky top-6">
+          <CardHeader>
+            <CardTitle className="text-lg font-semibold">
+              Invoice Summary
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Items</span>
+                <span>{cart.length}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Quantity</span>
+                <span>
+                  {cart.reduce((sum, item) => sum + item.quantity, 0)}
+                </span>
+              </div>
+              <Separator />
+              <div className="flex justify-between text-xl font-bold">
+                <span>Total</span>
+                <span className="font-mono" data-testid="text-cart-total">
+                  {formatCurrency(cartTotal)}
+                </span>
+              </div>
+            </div>
+
+            <Button
+              className="w-full h-12 text-base"
+              disabled={cart.length === 0}
+              onClick={() => setPaymentDialogOpen(true)}
+              data-testid="button-proceed-payment"
+            >
+              <Receipt className="h-5 w-5 mr-2" />
+              Proceed to Payment
+            </Button>
+
+            <div className="text-xs text-center text-muted-foreground">
+              Press F9 for quick payment
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <PaymentDialog
+        open={paymentDialogOpen}
+        onOpenChange={setPaymentDialogOpen}
+        cart={cart}
+        onComplete={clearCart}
+      />
+    </div>
+  );
+}

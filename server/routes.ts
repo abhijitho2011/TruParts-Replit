@@ -1,16 +1,580 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { z } from "zod";
+import {
+  insertMakeSchema,
+  insertModelSchema,
+  insertVariantSchema,
+  insertCategorySchema,
+  insertSubCategorySchema,
+  insertBrandSchema,
+  insertProductSchema,
+  insertPartySchema,
+  insertAccountSchema,
+  insertInvoiceSchema,
+  insertInvoiceItemSchema,
+  insertPaymentSchema,
+} from "@shared/schema";
+
+function getCurrentFinancialYear(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  
+  if (month >= 3) {
+    return `${year}-${(year + 1).toString().slice(-2)}`;
+  } else {
+    return `${year - 1}-${year.toString().slice(-2)}`;
+  }
+}
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  app.get("/api/makes", async (_req, res) => {
+    try {
+      const makes = await storage.getMakes();
+      res.json(makes);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch makes" });
+    }
+  });
+
+  app.post("/api/makes", async (req, res) => {
+    try {
+      const data = insertMakeSchema.parse(req.body);
+      const make = await storage.createMake(data);
+      res.status(201).json(make);
+    } catch (error) {
+      console.error("Error creating make:", error);
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: error.errors });
+      } else {
+        res.status(500).json({ error: "Failed to create make", details: String(error) });
+      }
+    }
+  });
+
+  app.patch("/api/makes/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const data = insertMakeSchema.partial().parse(req.body);
+      const make = await storage.updateMake(id, data);
+      if (!make) {
+        return res.status(404).json({ error: "Make not found" });
+      }
+      res.json(make);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: error.errors });
+      } else {
+        res.status(500).json({ error: "Failed to update make" });
+      }
+    }
+  });
+
+  app.get("/api/models", async (req, res) => {
+    try {
+      const makeId = req.query.makeId ? parseInt(req.query.makeId as string) : undefined;
+      const models = await storage.getModels(makeId);
+      res.json(models);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch models" });
+    }
+  });
+
+  app.get("/api/models/all", async (_req, res) => {
+    try {
+      const models = await storage.getModelsWithMake();
+      res.json(models);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch models" });
+    }
+  });
+
+  app.post("/api/models", async (req, res) => {
+    try {
+      const data = insertModelSchema.parse(req.body);
+      const model = await storage.createModel(data);
+      res.status(201).json(model);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: error.errors });
+      } else {
+        res.status(500).json({ error: "Failed to create model" });
+      }
+    }
+  });
+
+  app.patch("/api/models/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const data = insertModelSchema.partial().parse(req.body);
+      const model = await storage.updateModel(id, data);
+      if (!model) {
+        return res.status(404).json({ error: "Model not found" });
+      }
+      res.json(model);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: error.errors });
+      } else {
+        res.status(500).json({ error: "Failed to update model" });
+      }
+    }
+  });
+
+  app.get("/api/variants", async (req, res) => {
+    try {
+      const modelId = req.query.modelId ? parseInt(req.query.modelId as string) : undefined;
+      const variants = await storage.getVariants(modelId);
+      res.json(variants);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch variants" });
+    }
+  });
+
+  app.get("/api/variants/all", async (_req, res) => {
+    try {
+      const variants = await storage.getVariantsWithModel();
+      res.json(variants);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch variants" });
+    }
+  });
+
+  app.post("/api/variants", async (req, res) => {
+    try {
+      const data = insertVariantSchema.parse(req.body);
+      const variant = await storage.createVariant(data);
+      res.status(201).json(variant);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: error.errors });
+      } else {
+        res.status(500).json({ error: "Failed to create variant" });
+      }
+    }
+  });
+
+  app.patch("/api/variants/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const data = insertVariantSchema.partial().parse(req.body);
+      const variant = await storage.updateVariant(id, data);
+      if (!variant) {
+        return res.status(404).json({ error: "Variant not found" });
+      }
+      res.json(variant);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: error.errors });
+      } else {
+        res.status(500).json({ error: "Failed to update variant" });
+      }
+    }
+  });
+
+  app.get("/api/categories", async (_req, res) => {
+    try {
+      const categories = await storage.getCategories();
+      res.json(categories);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch categories" });
+    }
+  });
+
+  app.post("/api/categories", async (req, res) => {
+    try {
+      const data = insertCategorySchema.parse(req.body);
+      const category = await storage.createCategory(data);
+      res.status(201).json(category);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: error.errors });
+      } else {
+        res.status(500).json({ error: "Failed to create category" });
+      }
+    }
+  });
+
+  app.patch("/api/categories/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const data = insertCategorySchema.partial().parse(req.body);
+      const category = await storage.updateCategory(id, data);
+      if (!category) {
+        return res.status(404).json({ error: "Category not found" });
+      }
+      res.json(category);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: error.errors });
+      } else {
+        res.status(500).json({ error: "Failed to update category" });
+      }
+    }
+  });
+
+  app.get("/api/sub-categories", async (req, res) => {
+    try {
+      const categoryId = req.query.categoryId ? parseInt(req.query.categoryId as string) : undefined;
+      const subCategories = await storage.getSubCategories(categoryId);
+      res.json(subCategories);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch sub-categories" });
+    }
+  });
+
+  app.get("/api/sub-categories/all", async (_req, res) => {
+    try {
+      const subCategories = await storage.getSubCategoriesWithCategory();
+      res.json(subCategories);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch sub-categories" });
+    }
+  });
+
+  app.post("/api/sub-categories", async (req, res) => {
+    try {
+      const data = insertSubCategorySchema.parse(req.body);
+      const subCategory = await storage.createSubCategory(data);
+      res.status(201).json(subCategory);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: error.errors });
+      } else {
+        res.status(500).json({ error: "Failed to create sub-category" });
+      }
+    }
+  });
+
+  app.patch("/api/sub-categories/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const data = insertSubCategorySchema.partial().parse(req.body);
+      const subCategory = await storage.updateSubCategory(id, data);
+      if (!subCategory) {
+        return res.status(404).json({ error: "Sub-category not found" });
+      }
+      res.json(subCategory);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: error.errors });
+      } else {
+        res.status(500).json({ error: "Failed to update sub-category" });
+      }
+    }
+  });
+
+  app.get("/api/brands", async (_req, res) => {
+    try {
+      const brands = await storage.getBrands();
+      res.json(brands);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch brands" });
+    }
+  });
+
+  app.post("/api/brands", async (req, res) => {
+    try {
+      const data = insertBrandSchema.parse(req.body);
+      const brand = await storage.createBrand(data);
+      res.status(201).json(brand);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: error.errors });
+      } else {
+        res.status(500).json({ error: "Failed to create brand" });
+      }
+    }
+  });
+
+  app.patch("/api/brands/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const data = insertBrandSchema.partial().parse(req.body);
+      const brand = await storage.updateBrand(id, data);
+      if (!brand) {
+        return res.status(404).json({ error: "Brand not found" });
+      }
+      res.json(brand);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: error.errors });
+      } else {
+        res.status(500).json({ error: "Failed to update brand" });
+      }
+    }
+  });
+
+  app.get("/api/products", async (req, res) => {
+    try {
+      const filters = {
+        search: req.query.search as string | undefined,
+        makeId: req.query.makeId ? parseInt(req.query.makeId as string) : undefined,
+        brandId: req.query.brandId ? parseInt(req.query.brandId as string) : undefined,
+        categoryId: req.query.categoryId ? parseInt(req.query.categoryId as string) : undefined,
+        stockStatus: req.query.stockStatus as string | undefined,
+      };
+      const products = await storage.getProducts(filters);
+      res.json(products);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch products" });
+    }
+  });
+
+  app.get("/api/products/low-stock", async (_req, res) => {
+    try {
+      const products = await storage.getLowStockProducts();
+      res.json(products);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch low stock products" });
+    }
+  });
+
+  app.get("/api/products/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const product = await storage.getProduct(id);
+      if (!product) {
+        return res.status(404).json({ error: "Product not found" });
+      }
+      res.json(product);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch product" });
+    }
+  });
+
+  app.post("/api/products", async (req, res) => {
+    try {
+      const productSchema = insertProductSchema.extend({
+        skus: z.array(z.string()).min(1, "At least one SKU is required"),
+        openingStock: z.number().min(0).default(0),
+      });
+      const data = productSchema.parse(req.body);
+      const product = await storage.createProduct(data);
+      res.status(201).json(product);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: error.errors });
+      } else {
+        res.status(500).json({ error: "Failed to create product" });
+      }
+    }
+  });
+
+  app.patch("/api/products/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const data = insertProductSchema.partial().extend({
+        skus: z.array(z.string()).optional(),
+      }).parse(req.body);
+      const product = await storage.updateProduct(id, data);
+      if (!product) {
+        return res.status(404).json({ error: "Product not found" });
+      }
+      res.json(product);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: error.errors });
+      } else {
+        res.status(500).json({ error: "Failed to update product" });
+      }
+    }
+  });
+
+  app.get("/api/parties", async (req, res) => {
+    try {
+      const search = req.query.search as string | undefined;
+      const parties = await storage.getParties(search);
+      res.json(parties);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch parties" });
+    }
+  });
+
+  app.get("/api/parties/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const party = await storage.getParty(id);
+      if (!party) {
+        return res.status(404).json({ error: "Party not found" });
+      }
+      res.json(party);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch party" });
+    }
+  });
+
+  app.post("/api/parties", async (req, res) => {
+    try {
+      const data = insertPartySchema.parse(req.body);
+      const party = await storage.createParty(data);
+      res.status(201).json(party);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: error.errors });
+      } else {
+        res.status(500).json({ error: "Failed to create party" });
+      }
+    }
+  });
+
+  app.patch("/api/parties/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const data = insertPartySchema.partial().parse(req.body);
+      const party = await storage.updateParty(id, data);
+      if (!party) {
+        return res.status(404).json({ error: "Party not found" });
+      }
+      res.json(party);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: error.errors });
+      } else {
+        res.status(500).json({ error: "Failed to update party" });
+      }
+    }
+  });
+
+  app.get("/api/accounts", async (_req, res) => {
+    try {
+      const accounts = await storage.getAccounts();
+      res.json(accounts);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch accounts" });
+    }
+  });
+
+  app.post("/api/accounts", async (req, res) => {
+    try {
+      const data = insertAccountSchema.parse(req.body);
+      const account = await storage.createAccount(data);
+      res.status(201).json(account);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: error.errors });
+      } else {
+        res.status(500).json({ error: "Failed to create account" });
+      }
+    }
+  });
+
+  app.patch("/api/accounts/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const data = insertAccountSchema.partial().parse(req.body);
+      const account = await storage.updateAccount(id, data);
+      if (!account) {
+        return res.status(404).json({ error: "Account not found" });
+      }
+      res.json(account);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: error.errors });
+      } else {
+        res.status(500).json({ error: "Failed to update account" });
+      }
+    }
+  });
+
+  app.get("/api/invoices", async (req, res) => {
+    try {
+      const filters = {
+        partyId: req.query.partyId ? parseInt(req.query.partyId as string) : undefined,
+        status: req.query.status as string | undefined,
+      };
+      const invoices = await storage.getInvoices(filters);
+      res.json(invoices);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch invoices" });
+    }
+  });
+
+  app.get("/api/invoices/recent", async (_req, res) => {
+    try {
+      const invoices = await storage.getRecentInvoices(10);
+      res.json(invoices);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch recent invoices" });
+    }
+  });
+
+  app.get("/api/invoices/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const invoice = await storage.getInvoice(id);
+      if (!invoice) {
+        return res.status(404).json({ error: "Invoice not found" });
+      }
+      res.json(invoice);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch invoice" });
+    }
+  });
+
+  app.post("/api/invoices", async (req, res) => {
+    try {
+      const invoiceSchema = insertInvoiceSchema.omit({ invoiceNumber: true }).extend({
+        items: z.array(insertInvoiceItemSchema.omit({ invoiceId: true })),
+      });
+      
+      const { items, ...invoiceData } = invoiceSchema.parse(req.body);
+      
+      const financialYear = invoiceData.financialYear || getCurrentFinancialYear();
+      const invoiceNumber = await storage.getNextInvoiceNumber(financialYear);
+      
+      const status = parseFloat(invoiceData.balanceAmount) <= 0 ? "paid" : 
+                     parseFloat(invoiceData.receivedAmount) > 0 ? "partial" : "pending";
+      
+      const invoice = await storage.createInvoice(
+        { 
+          ...invoiceData, 
+          invoiceNumber, 
+          financialYear,
+          status,
+        },
+        items
+      );
+      
+      res.status(201).json(invoice);
+    } catch (error) {
+      console.error("Invoice creation error:", error);
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: error.errors });
+      } else {
+        res.status(500).json({ error: "Failed to create invoice" });
+      }
+    }
+  });
+
+  app.post("/api/payments", async (req, res) => {
+    try {
+      const data = insertPaymentSchema.parse(req.body);
+      const payment = await storage.createPayment(data);
+      res.status(201).json(payment);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: error.errors });
+      } else {
+        res.status(500).json({ error: "Failed to create payment" });
+      }
+    }
+  });
+
+  app.get("/api/dashboard/stats", async (_req, res) => {
+    try {
+      const stats = await storage.getDashboardStats();
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch dashboard stats" });
+    }
+  });
 
   return httpServer;
 }
