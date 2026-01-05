@@ -40,7 +40,7 @@ import {
   calculateGstFromInclusive,
   getCurrentFinancialYear,
 } from "@/lib/utils";
-import { getSalesCart, clearSalesCart } from "@/lib/cartStore";
+import { getSalesCart, clearSalesCart, setSalesCart } from "@/lib/cartStore";
 import type {
   ProductWithRelations,
   Party,
@@ -554,9 +554,17 @@ export default function Sales() {
     const savedCart = getSalesCart();
     if (savedCart.length > 0) {
       setCart(savedCart);
-      clearSalesCart();
     }
   }, []);
+
+  // Write-through persistence - sync cart to localStorage whenever it changes
+  useEffect(() => {
+    if (cart.length > 0) {
+      setSalesCart(cart);
+    } else {
+      clearSalesCart();
+    }
+  }, [cart]);
 
   const addToCart = (product: ProductWithRelations) => {
     setCart((prev) => {

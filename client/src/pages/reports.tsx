@@ -29,12 +29,13 @@ function SalesRegister() {
 
   const totals = invoices?.reduce(
     (acc, inv) => ({
-      subtotal: acc.subtotal + parseFloat(inv.subtotal),
-      cgst: acc.cgst + parseFloat(inv.cgstAmount),
-      sgst: acc.sgst + parseFloat(inv.sgstAmount),
-      total: acc.total + parseFloat(inv.totalAmount),
-      received: acc.received + parseFloat(inv.receivedAmount),
-      balance: acc.balance + parseFloat(inv.balanceAmount),
+      subtotal: acc.subtotal + Number(inv.subtotal),
+      cgst: acc.cgst + Number(inv.cgstAmount),
+      sgst: acc.sgst + Number(inv.sgstAmount),
+      total: acc.total + Number(inv.totalAmount),
+      received: acc.received + Number(inv.receivedAmount),
+      // Only count outstanding from unpaid/partial invoices
+      balance: acc.balance + (inv.status !== "paid" ? Number(inv.balanceAmount) : 0),
     }),
     { subtotal: 0, cgst: 0, sgst: 0, total: 0, received: 0, balance: 0 }
   );
@@ -145,12 +146,13 @@ function PurchaseRegister() {
 
   const totals = invoices?.reduce(
     (acc, inv) => ({
-      subtotal: acc.subtotal + parseFloat(inv.subtotal),
-      cgst: acc.cgst + parseFloat(inv.cgstAmount),
-      sgst: acc.sgst + parseFloat(inv.sgstAmount),
-      total: acc.total + parseFloat(inv.totalAmount),
-      paid: acc.paid + parseFloat(inv.receivedAmount),
-      balance: acc.balance + parseFloat(inv.balanceAmount),
+      subtotal: acc.subtotal + Number(inv.subtotal),
+      cgst: acc.cgst + Number(inv.cgstAmount),
+      sgst: acc.sgst + Number(inv.sgstAmount),
+      total: acc.total + Number(inv.totalAmount),
+      paid: acc.paid + Number(inv.receivedAmount),
+      // Only count outstanding from unpaid/partial invoices
+      balance: acc.balance + (inv.status !== "paid" ? Number(inv.balanceAmount) : 0),
     }),
     { subtotal: 0, cgst: 0, sgst: 0, total: 0, paid: 0, balance: 0 }
   );

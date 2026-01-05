@@ -888,8 +888,10 @@ export default function Inventory() {
       return;
     }
     addToSalesCart(product);
-    toast({ title: `Added ${product.name} to cart` });
-    navigate("/sales");
+    toast({ 
+      title: `Added ${product.name} to cart`,
+      description: "Go to Sales to complete the invoice",
+    });
   };
 
   const buildProductsUrl = () => {
@@ -1067,35 +1069,41 @@ export default function Inventory() {
                           </Badge>
                         </td>
                         <td className="py-3 px-4">
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                data-testid={`button-actions-${product.id}`}
-                              >
-                                <MoreVertical className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem
-                                onClick={() => handleAddToCart(product)}
-                              >
-                                <ShoppingCart className="h-4 w-4 mr-2" />
-                                Add to Cart
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={() => openEditForm(product)}
-                              >
-                                <Edit className="h-4 w-4 mr-2" />
-                                Edit
-                              </DropdownMenuItem>
-                              <DropdownMenuItem>
-                                <Eye className="h-4 w-4 mr-2" />
-                                View Details
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleAddToCart(product)}
+                              disabled={product.stockQuantity <= 0}
+                              data-testid={`button-add-to-cart-${product.id}`}
+                            >
+                              <ShoppingCart className="h-4 w-4 mr-1" />
+                              Add
+                            </Button>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  data-testid={`button-actions-${product.id}`}
+                                >
+                                  <MoreVertical className="h-4 w-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem
+                                  onClick={() => openEditForm(product)}
+                                >
+                                  <Edit className="h-4 w-4 mr-2" />
+                                  Edit
+                                </DropdownMenuItem>
+                                <DropdownMenuItem>
+                                  <Eye className="h-4 w-4 mr-2" />
+                                  View Details
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
                         </td>
                       </tr>
                     );
