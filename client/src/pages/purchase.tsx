@@ -141,10 +141,12 @@ function ProductSearch({
 function PurchaseCart({
   cart,
   onUpdateQuantity,
+  onUpdatePrice,
   onRemoveItem,
 }: {
   cart: CartItem[];
   onUpdateQuantity: (productId: number, quantity: number) => void;
+  onUpdatePrice: (productId: number, price: string) => void;
   onRemoveItem: (productId: number) => void;
 }) {
   if (cart.length === 0) {
@@ -188,8 +190,8 @@ function PurchaseCart({
                         {item.skuCode}
                       </Badge>
                     )}
-                    <p className="text-sm text-muted-foreground mt-1">
-                      {formatCurrency(item.unitPrice)} x {item.quantity}
+                    <p className="text-xs text-muted-foreground mt-1">
+                      GST: {item.gstPercent}%
                     </p>
                   </div>
                   <div className="text-right shrink-0">
@@ -199,8 +201,18 @@ function PurchaseCart({
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center justify-between mt-3">
-                  <div className="flex items-center gap-2">
+                <div className="flex items-center justify-between mt-3 gap-2">
+                  <div className="flex items-center gap-1">
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={item.unitPrice}
+                      onChange={(e) => onUpdatePrice(item.productId, e.target.value)}
+                      className="w-24 h-8 text-sm font-mono text-right"
+                      data-testid={`input-price-purchase-${item.productId}`}
+                    />
+                    <span className="text-muted-foreground text-xs">x</span>
                     <Button
                       size="icon"
                       variant="outline"
@@ -211,7 +223,7 @@ function PurchaseCart({
                     >
                       <Minus className="h-3 w-3" />
                     </Button>
-                    <span className="w-12 text-center font-medium">{item.quantity}</span>
+                    <span className="w-8 text-center font-medium text-sm">{item.quantity}</span>
                     <Button
                       size="icon"
                       variant="outline"
@@ -317,6 +329,14 @@ export default function Purchase() {
     setCart((prev) =>
       prev.map((item) =>
         item.productId === productId ? { ...item, quantity } : item
+      )
+    );
+  };
+
+  const updatePrice = (productId: number, price: string) => {
+    setCart((prev) =>
+      prev.map((item) =>
+        item.productId === productId ? { ...item, unitPrice: price } : item
       )
     );
   };
@@ -509,6 +529,7 @@ export default function Purchase() {
           <PurchaseCart
             cart={cart}
             onUpdateQuantity={updateQuantity}
+            onUpdatePrice={updatePrice}
             onRemoveItem={removeItem}
           />
           

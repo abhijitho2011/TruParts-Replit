@@ -150,10 +150,12 @@ function ProductSearch({
 function CartView({
   cart,
   updateQuantity,
+  updatePrice,
   removeItem,
 }: {
   cart: CartItem[];
   updateQuantity: (productId: number, quantity: number) => void;
+  updatePrice: (productId: number, price: string) => void;
   removeItem: (productId: number) => void;
 }) {
   if (cart.length === 0) {
@@ -173,16 +175,26 @@ function CartView({
       {cart.map((item) => (
         <div
           key={item.productId}
-          className="flex items-center gap-4 p-3 rounded-md bg-muted/30"
+          className="flex items-center gap-3 p-3 rounded-md bg-muted/30"
           data-testid={`cart-item-${item.productId}`}
         >
           <div className="flex-1 min-w-0">
             <p className="font-medium text-sm truncate">{item.product.name}</p>
             <p className="text-xs text-muted-foreground">
-              {formatCurrency(item.unitPrice)} x {item.quantity}
+              GST: {item.gstPercent}%
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
+            <Input
+              type="number"
+              step="0.01"
+              min="0"
+              value={item.unitPrice}
+              onChange={(e) => updatePrice(item.productId, e.target.value)}
+              className="w-20 h-8 text-xs font-mono text-right"
+              data-testid={`input-price-${item.productId}`}
+            />
+            <span className="text-muted-foreground text-xs">x</span>
             <Button
               variant="outline"
               size="icon"
@@ -193,7 +205,7 @@ function CartView({
             >
               <Minus className="h-3 w-3" />
             </Button>
-            <span className="w-8 text-center font-mono text-sm">
+            <span className="w-6 text-center font-mono text-sm">
               {item.quantity}
             </span>
             <Button
@@ -216,8 +228,8 @@ function CartView({
               <Trash2 className="h-3 w-3" />
             </Button>
           </div>
-          <div className="w-24 text-right">
-            <span className="font-mono font-medium">
+          <div className="w-20 text-right">
+            <span className="font-mono font-medium text-sm">
               {formatCurrency(
                 parseFloat(item.unitPrice) * item.quantity
               )}
@@ -692,6 +704,14 @@ export default function Sales() {
     );
   };
 
+  const updatePrice = (productId: number, price: string) => {
+    setCart((prev) =>
+      prev.map((item) =>
+        item.productId === productId ? { ...item, unitPrice: price } : item
+      )
+    );
+  };
+
   const removeItem = (productId: number) => {
     setCart((prev) => prev.filter((item) => item.productId !== productId));
   };
@@ -741,6 +761,7 @@ export default function Sales() {
             <CartView
               cart={cart}
               updateQuantity={updateQuantity}
+              updatePrice={updatePrice}
               removeItem={removeItem}
             />
           </CardContent>
