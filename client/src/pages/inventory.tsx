@@ -4,7 +4,6 @@ import { useLocation } from "wouter";
 import {
   Plus,
   Search,
-  Filter,
   Package,
   Edit,
   Eye,
@@ -41,13 +40,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
 import { Label } from "@/components/ui/label";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -772,7 +764,7 @@ function ProductForm({
   );
 }
 
-function FilterSheet({
+function InlineFilters({
   filters,
   setFilters,
 }: {
@@ -834,179 +826,150 @@ function FilterSheet({
     setFilters({ ...rest, categoryId: v === "all" ? "" : v });
   };
 
+  const hasFilters = Object.values(filters).some(v => v);
+
   return (
-    <Sheet>
-      <SheetTrigger asChild>
-        <Button variant="outline" size="default" data-testid="button-filter">
-          <Filter className="h-4 w-4 mr-2" />
-          Filters
+    <div className="flex items-center gap-3 flex-wrap">
+      <Select
+        value={filters.makeId || "all"}
+        onValueChange={handleMakeChange}
+      >
+        <SelectTrigger className="w-[130px]" data-testid="filter-make">
+          <SelectValue placeholder="Make" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">All Makes</SelectItem>
+          {makes?.map((make) => (
+            <SelectItem key={make.id} value={make.id.toString()}>
+              {make.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+
+      <Select
+        value={filters.modelId || "all"}
+        onValueChange={handleModelChange}
+        disabled={!selectedMakeId}
+      >
+        <SelectTrigger className="w-[130px]" data-testid="filter-model">
+          <SelectValue placeholder="Model" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">All Models</SelectItem>
+          {models?.map((model) => (
+            <SelectItem key={model.id} value={model.id.toString()}>
+              {model.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+
+      <Select
+        value={filters.variantId || "all"}
+        onValueChange={(v) =>
+          setFilters({ ...filters, variantId: v === "all" ? "" : v })
+        }
+        disabled={!selectedModelId}
+      >
+        <SelectTrigger className="w-[130px]" data-testid="filter-variant">
+          <SelectValue placeholder="Variant" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">All Variants</SelectItem>
+          {variants?.map((variant) => (
+            <SelectItem key={variant.id} value={variant.id.toString()}>
+              {variant.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+
+      <Select
+        value={filters.categoryId || "all"}
+        onValueChange={handleCategoryChange}
+      >
+        <SelectTrigger className="w-[130px]" data-testid="filter-category">
+          <SelectValue placeholder="Category" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">All Categories</SelectItem>
+          {categories?.map((cat) => (
+            <SelectItem key={cat.id} value={cat.id.toString()}>
+              {cat.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+
+      <Select
+        value={filters.subCategoryId || "all"}
+        onValueChange={(v) =>
+          setFilters({ ...filters, subCategoryId: v === "all" ? "" : v })
+        }
+        disabled={!selectedCategoryId}
+      >
+        <SelectTrigger className="w-[130px]" data-testid="filter-subcategory">
+          <SelectValue placeholder="Sub Category" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">All Sub Categories</SelectItem>
+          {subCategories?.map((sub) => (
+            <SelectItem key={sub.id} value={sub.id.toString()}>
+              {sub.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+
+      <Select
+        value={filters.brandId || "all"}
+        onValueChange={(v) =>
+          setFilters({ ...filters, brandId: v === "all" ? "" : v })
+        }
+      >
+        <SelectTrigger className="w-[130px]" data-testid="filter-brand">
+          <SelectValue placeholder="Brand" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">All Brands</SelectItem>
+          {brands?.map((brand) => (
+            <SelectItem key={brand.id} value={brand.id.toString()}>
+              {brand.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+
+      <Select
+        value={filters.stockStatus || "all"}
+        onValueChange={(v) =>
+          setFilters({ ...filters, stockStatus: v === "all" ? "" : v })
+        }
+      >
+        <SelectTrigger className="w-[130px]" data-testid="filter-stock-status">
+          <SelectValue placeholder="Stock" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">All Stock</SelectItem>
+          <SelectItem value="in">In Stock</SelectItem>
+          <SelectItem value="low">Low Stock</SelectItem>
+          <SelectItem value="out">Out of Stock</SelectItem>
+        </SelectContent>
+      </Select>
+
+      {hasFilters && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setFilters({})}
+          data-testid="button-clear-filters"
+        >
+          <X className="h-4 w-4 mr-1" />
+          Clear
         </Button>
-      </SheetTrigger>
-      <SheetContent>
-        <SheetHeader>
-          <SheetTitle>Filter Inventory</SheetTitle>
-        </SheetHeader>
-        <div className="space-y-4 mt-6">
-          <div>
-            <Label>Make</Label>
-            <Select
-              value={filters.makeId || "all"}
-              onValueChange={handleMakeChange}
-            >
-              <SelectTrigger data-testid="filter-make">
-                <SelectValue placeholder="All Makes" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Makes</SelectItem>
-                {makes?.map((make) => (
-                  <SelectItem key={make.id} value={make.id.toString()}>
-                    {make.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div>
-            <Label>Model</Label>
-            <Select
-              value={filters.modelId || "all"}
-              onValueChange={handleModelChange}
-              disabled={!selectedMakeId}
-            >
-              <SelectTrigger data-testid="filter-model">
-                <SelectValue placeholder={selectedMakeId ? "All Models" : "Select Make first"} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Models</SelectItem>
-                {models?.map((model) => (
-                  <SelectItem key={model.id} value={model.id.toString()}>
-                    {model.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div>
-            <Label>Variant</Label>
-            <Select
-              value={filters.variantId || "all"}
-              onValueChange={(v) =>
-                setFilters({ ...filters, variantId: v === "all" ? "" : v })
-              }
-              disabled={!selectedModelId}
-            >
-              <SelectTrigger data-testid="filter-variant">
-                <SelectValue placeholder={selectedModelId ? "All Variants" : "Select Model first"} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Variants</SelectItem>
-                {variants?.map((variant) => (
-                  <SelectItem key={variant.id} value={variant.id.toString()}>
-                    {variant.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div>
-            <Label>Brand</Label>
-            <Select
-              value={filters.brandId || "all"}
-              onValueChange={(v) =>
-                setFilters({ ...filters, brandId: v === "all" ? "" : v })
-              }
-            >
-              <SelectTrigger data-testid="filter-brand">
-                <SelectValue placeholder="All Brands" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Brands</SelectItem>
-                {brands?.map((brand) => (
-                  <SelectItem key={brand.id} value={brand.id.toString()}>
-                    {brand.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div>
-            <Label>Category</Label>
-            <Select
-              value={filters.categoryId || "all"}
-              onValueChange={handleCategoryChange}
-            >
-              <SelectTrigger data-testid="filter-category">
-                <SelectValue placeholder="All Categories" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
-                {categories?.map((cat) => (
-                  <SelectItem key={cat.id} value={cat.id.toString()}>
-                    {cat.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div>
-            <Label>Sub-Category</Label>
-            <Select
-              value={filters.subCategoryId || "all"}
-              onValueChange={(v) =>
-                setFilters({ ...filters, subCategoryId: v === "all" ? "" : v })
-              }
-              disabled={!selectedCategoryId}
-            >
-              <SelectTrigger data-testid="filter-subcategory">
-                <SelectValue placeholder={selectedCategoryId ? "All Sub-Categories" : "Select Category first"} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Sub-Categories</SelectItem>
-                {subCategories?.map((sub) => (
-                  <SelectItem key={sub.id} value={sub.id.toString()}>
-                    {sub.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div>
-            <Label>Stock Status</Label>
-            <Select
-              value={filters.stockStatus || "all"}
-              onValueChange={(v) =>
-                setFilters({ ...filters, stockStatus: v === "all" ? "" : v })
-              }
-            >
-              <SelectTrigger data-testid="filter-stock-status">
-                <SelectValue placeholder="All Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="in">In Stock</SelectItem>
-                <SelectItem value="low">Low Stock</SelectItem>
-                <SelectItem value="out">Out of Stock</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <Button
-            variant="outline"
-            className="w-full"
-            onClick={() => setFilters({})}
-            data-testid="button-clear-filters"
-          >
-            Clear Filters
-          </Button>
-        </div>
-      </SheetContent>
-    </Sheet>
+      )}
+    </div>
   );
 }
 
@@ -1080,8 +1043,8 @@ export default function Inventory() {
         </Button>
       </div>
 
-      <div className="flex items-center gap-4 flex-wrap">
-        <div className="relative flex-1 min-w-[300px]">
+      <div className="space-y-3">
+        <div className="relative max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search by SKU or product name..."
@@ -1091,7 +1054,7 @@ export default function Inventory() {
             data-testid="input-search"
           />
         </div>
-        <FilterSheet filters={filters} setFilters={setFilters} />
+        <InlineFilters filters={filters} setFilters={setFilters} />
       </div>
 
       <Card>
