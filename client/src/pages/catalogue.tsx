@@ -533,8 +533,8 @@ export default function CataloguePage() {
   });
 
   const catalogueUrl = typeof window !== "undefined" 
-    ? `${window.location.origin}/catalogue` 
-    : "/catalogue";
+    ? `${window.location.origin}/public/catalogue` 
+    : "/public/catalogue";
 
   const copyToClipboard = async (text: string) => {
     await navigator.clipboard.writeText(text);
