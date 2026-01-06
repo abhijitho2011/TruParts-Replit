@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useSearch } from "wouter";
 import { BookOpen, Search, ArrowDownCircle, ArrowUpCircle, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,11 +31,22 @@ interface LedgerEntry {
 }
 
 export default function Ledger() {
+  const searchString = useSearch();
+  const urlParams = new URLSearchParams(searchString);
+  const partyIdFromUrl = urlParams.get("partyId");
+  
   const [selectedParty, setSelectedParty] = useState<string>("");
 
   const { data: parties } = useQuery<Party[]>({
     queryKey: ["/api/parties"],
   });
+
+  // Auto-select party from URL parameter
+  useEffect(() => {
+    if (partyIdFromUrl && !selectedParty) {
+      setSelectedParty(partyIdFromUrl);
+    }
+  }, [partyIdFromUrl, selectedParty]);
 
   const { data: invoices } = useQuery<InvoiceWithRelations[]>({
     queryKey: ["/api/invoices", selectedParty],

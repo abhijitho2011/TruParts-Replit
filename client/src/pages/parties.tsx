@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   Plus,
@@ -276,6 +277,7 @@ function PartyForm({
 }
 
 export default function Parties() {
+  const [, navigate] = useLocation();
   const [search, setSearch] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [selectedParty, setSelectedParty] = useState<Party | undefined>();
@@ -384,7 +386,7 @@ export default function Parties() {
                       <Edit className="h-4 w-4 mr-2" />
                       Edit
                     </DropdownMenuItem>
-                    <DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => navigate(`/ledger?partyId=${party.id}`)}>
                       <Eye className="h-4 w-4 mr-2" />
                       View Ledger
                     </DropdownMenuItem>
