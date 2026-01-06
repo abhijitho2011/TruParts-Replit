@@ -16,6 +16,7 @@ import {
   CreditCard,
   BookOpen,
   BarChart3,
+  CheckSquare,
 } from "lucide-react";
 import {
   Sidebar,
@@ -38,6 +39,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { useState } from "react";
+import logoImage from "@assets/WhatsApp_Image_2026-01-06_at_6.52.06_PM_1767706025526.jpeg";
 
 const mainNavItems = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
@@ -88,12 +90,15 @@ export function AppSidebar() {
     <Sidebar>
       <SidebarHeader className="border-b border-sidebar-border p-4">
         <Link href="/" className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-primary-foreground font-bold text-sm">
-            TP
+          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[#D9534F] text-white">
+            <CheckSquare className="h-5 w-5" />
           </div>
           <div className="flex flex-col">
-            <span className="font-semibold text-base" data-testid="text-app-name">TruParts</span>
-            <span className="text-xs text-muted-foreground">ERP System</span>
+            <span className="font-bold text-lg" data-testid="text-app-name">
+              <span className="text-[#D9534F]">Tru</span>
+              <span className="text-foreground">Parts</span>
+              <span className="text-[10px] align-super text-muted-foreground">TM</span>
+            </span>
           </div>
         </Link>
       </SidebarHeader>
@@ -173,10 +178,15 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="border-t border-sidebar-border p-4">
-        <div className="text-xs text-muted-foreground">
-          <span>FY 2025-26</span>
-          <span className="mx-2">|</span>
-          <span>INR</span>
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-[#D9534F] italic">
+            True Quality Parts. Truly Priced Right.
+          </p>
+          <div className="text-xs text-muted-foreground">
+            <span>FY 2025-26</span>
+            <span className="mx-2">|</span>
+            <span>INR</span>
+          </div>
         </div>
       </SidebarFooter>
     </Sidebar>
