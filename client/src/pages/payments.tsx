@@ -76,13 +76,15 @@ function PaymentForm({
     queryFn: async () => {
       if (!selectedParty) return [];
       const res = await fetch(
-        `/api/invoices?transactionType=${transactionType}&partyId=${selectedParty}&status=outstanding`,
+        `/api/invoices?transactionType=${transactionType}&partyId=${selectedParty}`,
         { credentials: "include" }
       );
       if (!res.ok) throw new Error("Failed to fetch invoices");
       const invoices = await res.json();
-      // Filter to only show invoices with outstanding balance
-      return invoices.filter((inv: InvoiceWithRelations) => Number(inv.balanceAmount) > 0);
+      // Filter to only show invoices with outstanding balance (not fully paid)
+      return invoices.filter((inv: InvoiceWithRelations) => 
+        inv.status !== "paid" && Number(inv.balanceAmount) > 0
+      );
     },
     enabled: !!selectedParty,
   });
