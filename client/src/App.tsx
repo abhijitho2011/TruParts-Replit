@@ -23,6 +23,7 @@ import VariantsSettings from "@/pages/settings/variants";
 import CategoriesSettings from "@/pages/settings/categories";
 import BrandsSettings from "@/pages/settings/brands";
 import AccountsSettings from "@/pages/settings/accounts";
+import Catalogue from "@/pages/catalogue";
 
 function Router() {
   return (
@@ -36,6 +37,7 @@ function Router() {
       <Route path="/parties" component={Parties} />
       <Route path="/ledger" component={Ledger} />
       <Route path="/reports" component={Reports} />
+      <Route path="/catalogue" component={Catalogue} />
       <Route path="/settings/makes" component={MakesSettings} />
       <Route path="/settings/models" component={ModelsSettings} />
       <Route path="/settings/variants" component={VariantsSettings} />

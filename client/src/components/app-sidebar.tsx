@@ -17,6 +17,7 @@ import {
   BookOpen,
   BarChart3,
   CheckSquare,
+  BookMarked,
 } from "lucide-react";
 import {
   Sidebar,
@@ -51,6 +52,7 @@ const mainNavItems = [
   { title: "Parties", url: "/parties", icon: Users },
   { title: "Ledger", url: "/ledger", icon: BookOpen },
   { title: "Reports", url: "/reports", icon: BarChart3 },
+  { title: "Catalogue", url: "/catalogue", icon: BookMarked },
 ];
 
 const settingsItems = [

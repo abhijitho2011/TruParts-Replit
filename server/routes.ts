@@ -655,5 +655,87 @@ export async function registerRoutes(
     }
   });
 
+  // ============= PUBLIC CATALOGUE API =============
+  // Public endpoint for sharing product catalogue with clients and external apps
+  // Excludes sensitive purchase price information
+  app.get("/api/catalogue/products", async (req, res) => {
+    try {
+      const { search, makeId, brandId, categoryId, inStock } = req.query;
+      
+      const products = await storage.getProducts({
+        search: search as string,
+        makeId: makeId ? parseInt(makeId as string) : undefined,
+        brandId: brandId ? parseInt(brandId as string) : undefined,
+        categoryId: categoryId ? parseInt(categoryId as string) : undefined,
+        stockStatus: inStock === "true" ? "inStock" : undefined,
+      });
+
+      // Transform to catalogue format (exclude purchase price)
+      const catalogueProducts = products
+        .filter(p => p.isActive)
+        .map(p => ({
+          id: p.id,
+          name: p.name,
+          brandName: p.brand?.name || "",
+          categoryName: p.category?.name || "",
+          subCategoryName: p.subCategory?.name || "",
+          makeName: p.make?.name || "",
+          modelName: p.model?.name || "",
+          variantName: p.variant?.name || "",
+          hsCode: p.hsCode,
+          gstPercent: p.gstPercent,
+          salePrice: p.salePrice,
+          stockQuantity: p.stockQuantity,
+          inStock: p.stockQuantity > 0,
+          imageUrls: p.imageUrls,
+          skus: p.skus?.map(s => s.code) || [],
+        }));
+
+      res.json({
+        success: true,
+        count: catalogueProducts.length,
+        products: catalogueProducts,
+      });
+    } catch (error) {
+      console.error("Catalogue API error:", error);
+      res.status(500).json({ error: "Failed to fetch catalogue" });
+    }
+  });
+
+  // Get single product for catalogue (public, no purchase price)
+  app.get("/api/catalogue/products/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const p = await storage.getProduct(id);
+      
+      if (!p || !p.isActive) {
+        return res.status(404).json({ error: "Product not found" });
+      }
+
+      const catalogueProduct = {
+        id: p.id,
+        name: p.name,
+        brandName: p.brand?.name || "",
+        categoryName: p.category?.name || "",
+        subCategoryName: p.subCategory?.name || "",
+        makeName: p.make?.name || "",
+        modelName: p.model?.name || "",
+        variantName: p.variant?.name || "",
+        hsCode: p.hsCode,
+        gstPercent: p.gstPercent,
+        salePrice: p.salePrice,
+        stockQuantity: p.stockQuantity,
+        inStock: p.stockQuantity > 0,
+        imageUrls: p.imageUrls,
+        skus: p.skus?.map(s => s.code) || [],
+      };
+
+      res.json(catalogueProduct);
+    } catch (error) {
+      console.error("Catalogue product error:", error);
+      res.status(500).json({ error: "Failed to fetch product" });
+    }
+  });
+
   return httpServer;
 }

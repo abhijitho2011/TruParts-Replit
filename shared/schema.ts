@@ -314,6 +314,25 @@ export interface CartItem {
   gstPercent: string;
 }
 
+// Catalogue product type (excludes sensitive purchase price)
+export interface CatalogueProduct {
+  id: number;
+  name: string;
+  brandName: string;
+  categoryName: string;
+  subCategoryName: string;
+  makeName: string;
+  modelName: string;
+  variantName: string;
+  hsCode: string;
+  gstPercent: string;
+  salePrice: string;
+  stockQuantity: number;
+  inStock: boolean;
+  imageUrls: string[] | null;
+  skus: string[];
+}
+
 // Dashboard stats
 export interface DashboardStats {
   salesToday: string;
