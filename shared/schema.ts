@@ -152,6 +152,11 @@ export const invoices = pgTable("invoices", {
   cgstAmount: decimal("cgst_amount", { precision: 12, scale: 2 }).notNull(),
   sgstAmount: decimal("sgst_amount", { precision: 12, scale: 2 }).notNull(),
   totalAmount: decimal("total_amount", { precision: 14, scale: 2 }).notNull(),
+  discountMode: text("discount_mode").default("cash"), // 'cash' or 'percent'
+  discountValue: decimal("discount_value", { precision: 12, scale: 2 }).default("0"),
+  discountAmount: decimal("discount_amount", { precision: 12, scale: 2 }).default("0"),
+  roundOffAmount: decimal("round_off_amount", { precision: 8, scale: 2 }).default("0"),
+  grandTotal: decimal("grand_total", { precision: 14, scale: 2 }).notNull().default("0"),
   receivedAmount: decimal("received_amount", { precision: 14, scale: 2 }).notNull().default("0"),
   balanceAmount: decimal("balance_amount", { precision: 14, scale: 2 }).notNull(),
   paymentMode: text("payment_mode").notNull(), // 'cash', 'bank', 'split'

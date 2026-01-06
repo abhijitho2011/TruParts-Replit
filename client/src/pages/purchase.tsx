@@ -250,6 +250,9 @@ export default function Purchase() {
   const [paidAmount, setPaidAmount] = useState<string>("");
   const [supplierInvoiceNumber, setSupplierInvoiceNumber] = useState<string>("");
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [discountMode, setDiscountMode] = useState<"cash" | "percent">("cash");
+  const [discountValue, setDiscountValue] = useState<string>("");
+  const [roundOff, setRoundOff] = useState<string>("");
 
   const { data: parties } = useQuery<Party[]>({
     queryKey: ["/api/parties"],
@@ -336,18 +339,36 @@ export default function Purchase() {
     });
 
     const total = subtotal + cgstTotal + sgstTotal;
+    
+    // Calculate discount amount
+    let discountAmount = 0;
+    const discountVal = parseFloat(discountValue) || 0;
+    if (discountMode === "percent") {
+      discountAmount = (total * discountVal) / 100;
+    } else {
+      discountAmount = discountVal;
+    }
+    discountAmount = Math.min(discountAmount, total);
+    
+    const afterDiscount = total - discountAmount;
+    const roundOffAmount = parseFloat(roundOff) || 0;
+    const grandTotal = afterDiscount + roundOffAmount;
+    
     const paid = parseFloat(paidAmount) || 0;
-    const balance = total - paid;
+    const balance = grandTotal - paid;
 
     return {
-      subtotal,
-      cgstTotal,
-      sgstTotal,
-      total,
+      subtotal: Math.round(subtotal * 100) / 100,
+      cgstTotal: Math.round(cgstTotal * 100) / 100,
+      sgstTotal: Math.round(sgstTotal * 100) / 100,
+      total: Math.round(total * 100) / 100,
+      discountAmount: Math.round(discountAmount * 100) / 100,
+      roundOffAmount: Math.round(roundOffAmount * 100) / 100,
+      grandTotal: Math.round(grandTotal * 100) / 100,
       paid,
-      balance,
+      balance: Math.round(balance * 100) / 100,
     };
-  }, [cart, paidAmount]);
+  }, [cart, paidAmount, discountMode, discountValue, roundOff]);
 
   const handleCheckout = () => {
     if (cart.length === 0) {
@@ -379,6 +400,11 @@ export default function Purchase() {
       cgstAmount: cartTotals.cgstTotal.toFixed(2),
       sgstAmount: cartTotals.sgstTotal.toFixed(2),
       totalAmount: cartTotals.total.toFixed(2),
+      discountMode,
+      discountValue: discountValue || "0",
+      discountAmount: cartTotals.discountAmount.toFixed(2),
+      roundOffAmount: cartTotals.roundOffAmount.toFixed(2),
+      grandTotal: cartTotals.grandTotal.toFixed(2),
       receivedAmount: cartTotals.paid.toFixed(2),
       balanceAmount: cartTotals.balance.toFixed(2),
       paymentMode,
@@ -495,12 +521,8 @@ export default function Purchase() {
                     <span>{formatCurrency(cartTotals.subtotal.toString())}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">CGST</span>
-                    <span>{formatCurrency(cartTotals.cgstTotal.toString())}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">SGST</span>
-                    <span>{formatCurrency(cartTotals.sgstTotal.toString())}</span>
+                    <span className="text-muted-foreground">GST (CGST + SGST)</span>
+                    <span>{formatCurrency((cartTotals.cgstTotal + cartTotals.sgstTotal).toString())}</span>
                   </div>
                   <Separator />
                   <div className="flex justify-between font-semibold text-base">
@@ -565,24 +587,95 @@ export default function Purchase() {
               </div>
             )}
 
+            <Separator />
+
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Subtotal</span>
+                <span>{formatCurrency(cartTotals.subtotal.toString())}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">GST</span>
+                <span>{formatCurrency((cartTotals.cgstTotal + cartTotals.sgstTotal).toString())}</span>
+              </div>
+              <div className="flex justify-between font-medium">
+                <span>Total (before discount)</span>
+                <span>{formatCurrency(cartTotals.total.toString())}</span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <label className="text-sm w-20">Discount</label>
+              <Select
+                value={discountMode}
+                onValueChange={(v) => setDiscountMode(v as "cash" | "percent")}
+              >
+                <SelectTrigger className="w-24" data-testid="select-discount-mode-purchase">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="cash">Cash</SelectItem>
+                  <SelectItem value="percent">%</SelectItem>
+                </SelectContent>
+              </Select>
+              <Input
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="0"
+                value={discountValue}
+                onChange={(e) => setDiscountValue(e.target.value)}
+                className="flex-1 font-mono"
+                data-testid="input-discount-value-purchase"
+              />
+            </div>
+            {cartTotals.discountAmount > 0 && (
+              <div className="flex justify-between text-sm text-green-600 dark:text-green-400">
+                <span>Discount Applied</span>
+                <span className="font-mono">-{formatCurrency(cartTotals.discountAmount.toString())}</span>
+              </div>
+            )}
+
+            <div className="flex items-center gap-2">
+              <label className="text-sm w-20">Round Off</label>
+              <Input
+                type="number"
+                step="0.01"
+                placeholder="0"
+                value={roundOff}
+                onChange={(e) => setRoundOff(e.target.value)}
+                className="flex-1 font-mono"
+                data-testid="input-round-off-purchase"
+              />
+            </div>
+            {cartTotals.roundOffAmount !== 0 && (
+              <div className="flex justify-between text-sm text-muted-foreground">
+                <span>Round Off</span>
+                <span className="font-mono">
+                  {cartTotals.roundOffAmount >= 0 ? "+" : ""}{formatCurrency(cartTotals.roundOffAmount.toString())}
+                </span>
+              </div>
+            )}
+
+            <Separator />
+
+            <div className="flex justify-between font-semibold text-base">
+              <span>Grand Total</span>
+              <span>{formatCurrency(cartTotals.grandTotal.toString())}</span>
+            </div>
+
             <div>
               <label className="text-sm font-medium">Amount Paid</label>
               <Input
                 type="number"
-                placeholder="0.00"
+                placeholder={cartTotals.grandTotal.toString()}
                 value={paidAmount}
                 onChange={(e) => setPaidAmount(e.target.value)}
                 data-testid="input-paid-amount"
               />
             </div>
 
-            <Separator />
-
             <div className="space-y-2 text-sm">
-              <div className="flex justify-between font-semibold">
-                <span>Total Amount</span>
-                <span>{formatCurrency(cartTotals.total.toString())}</span>
-              </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Paid</span>
                 <span>{formatCurrency(cartTotals.paid.toString())}</span>

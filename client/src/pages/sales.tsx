@@ -246,6 +246,9 @@ function PaymentDialog({
   const [paymentMode, setPaymentMode] = useState<"cash" | "bank">("cash");
   const [selectedAccountId, setSelectedAccountId] = useState<string>("");
   const [receivedAmount, setReceivedAmount] = useState("");
+  const [discountMode, setDiscountMode] = useState<"cash" | "percent">("cash");
+  const [discountValue, setDiscountValue] = useState<string>("");
+  const [roundOff, setRoundOff] = useState<string>("");
 
   const { data: parties } = useQuery<Party[]>({
     queryKey: ["/api/parties"],
@@ -268,13 +271,32 @@ function PaymentDialog({
       totalSgst += gstBreakup.sgst;
     });
 
+    const rawTotal = subtotal + totalCgst + totalSgst;
+    
+    // Calculate discount amount
+    let discountAmount = 0;
+    const discountVal = parseFloat(discountValue) || 0;
+    if (discountMode === "percent") {
+      discountAmount = (rawTotal * discountVal) / 100;
+    } else {
+      discountAmount = discountVal;
+    }
+    discountAmount = Math.min(discountAmount, rawTotal); // Can't discount more than total
+    
+    const afterDiscount = rawTotal - discountAmount;
+    const roundOffAmount = parseFloat(roundOff) || 0;
+    const grandTotal = afterDiscount + roundOffAmount;
+
     return {
       subtotal: Math.round(subtotal * 100) / 100,
       cgst: Math.round(totalCgst * 100) / 100,
       sgst: Math.round(totalSgst * 100) / 100,
-      total: Math.round((subtotal + totalCgst + totalSgst) * 100) / 100,
+      total: Math.round(rawTotal * 100) / 100,
+      discountAmount: Math.round(discountAmount * 100) / 100,
+      roundOffAmount: Math.round(roundOffAmount * 100) / 100,
+      grandTotal: Math.round(grandTotal * 100) / 100,
     };
-  }, [cart]);
+  }, [cart, discountMode, discountValue, roundOff]);
 
   const filteredAccounts = accounts?.filter((a) => a.type === paymentMode);
   
@@ -319,9 +341,14 @@ function PaymentDialog({
         cgstAmount: totals.cgst.toString(),
         sgstAmount: totals.sgst.toString(),
         totalAmount: totals.total.toString(),
-        receivedAmount: receivedAmount || totals.total.toString(),
+        discountMode,
+        discountValue: discountValue || "0",
+        discountAmount: totals.discountAmount.toString(),
+        roundOffAmount: totals.roundOffAmount.toString(),
+        grandTotal: totals.grandTotal.toString(),
+        receivedAmount: receivedAmount || totals.grandTotal.toString(),
         balanceAmount: (
-          totals.total - parseFloat(receivedAmount || totals.total.toString())
+          totals.grandTotal - parseFloat(receivedAmount || totals.grandTotal.toString())
         ).toString(),
         paymentMode,
         accountId: selectedAccountId ? parseInt(selectedAccountId) : null,
@@ -351,7 +378,7 @@ function PaymentDialog({
     (partyType === "party" && selectedPartyId);
 
   const isCreditAllowed =
-    partyType === "party" && parseFloat(receivedAmount || "0") < totals.total;
+    partyType === "party" && parseFloat(receivedAmount || "0") < totals.grandTotal;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -431,10 +458,69 @@ function PaymentDialog({
               <span className="font-mono">{formatCurrency(totals.sgst)}</span>
             </div>
             <Separator />
+            <div className="flex justify-between text-sm font-medium">
+              <span>Total (before discount)</span>
+              <span className="font-mono">{formatCurrency(totals.total)}</span>
+            </div>
+            
+            <div className="flex items-center gap-2 mt-3">
+              <Label className="text-sm w-20">Discount</Label>
+              <Select
+                value={discountMode}
+                onValueChange={(v) => setDiscountMode(v as "cash" | "percent")}
+              >
+                <SelectTrigger className="w-24" data-testid="select-discount-mode">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="cash">Cash</SelectItem>
+                  <SelectItem value="percent">%</SelectItem>
+                </SelectContent>
+              </Select>
+              <Input
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="0"
+                value={discountValue}
+                onChange={(e) => setDiscountValue(e.target.value)}
+                className="flex-1 font-mono"
+                data-testid="input-discount-value"
+              />
+            </div>
+            {totals.discountAmount > 0 && (
+              <div className="flex justify-between text-sm text-green-600 dark:text-green-400">
+                <span>Discount Applied</span>
+                <span className="font-mono">-{formatCurrency(totals.discountAmount)}</span>
+              </div>
+            )}
+            
+            <div className="flex items-center gap-2 mt-2">
+              <Label className="text-sm w-20">Round Off</Label>
+              <Input
+                type="number"
+                step="0.01"
+                placeholder="0"
+                value={roundOff}
+                onChange={(e) => setRoundOff(e.target.value)}
+                className="flex-1 font-mono"
+                data-testid="input-round-off"
+              />
+            </div>
+            {totals.roundOffAmount !== 0 && (
+              <div className="flex justify-between text-sm text-muted-foreground">
+                <span>Round Off</span>
+                <span className="font-mono">
+                  {totals.roundOffAmount >= 0 ? "+" : ""}{formatCurrency(totals.roundOffAmount)}
+                </span>
+              </div>
+            )}
+            
+            <Separator />
             <div className="flex justify-between text-lg font-semibold">
-              <span>Total</span>
+              <span>Grand Total</span>
               <span className="font-mono" data-testid="text-total-amount">
-                {formatCurrency(totals.total)}
+                {formatCurrency(totals.grandTotal)}
               </span>
             </div>
           </div>
@@ -498,7 +584,7 @@ function PaymentDialog({
             <Input
               type="number"
               step="0.01"
-              placeholder={totals.total.toString()}
+              placeholder={totals.grandTotal.toString()}
               value={receivedAmount}
               onChange={(e) => setReceivedAmount(e.target.value)}
               className="mt-2 font-mono"
@@ -508,14 +594,14 @@ function PaymentDialog({
               <p className="text-xs text-orange-600 mt-1">
                 Balance of{" "}
                 {formatCurrency(
-                  totals.total - parseFloat(receivedAmount || "0")
+                  totals.grandTotal - parseFloat(receivedAmount || "0")
                 )}{" "}
                 will be added to party ledger
               </p>
             )}
             {partyType === "cash" &&
               receivedAmount &&
-              parseFloat(receivedAmount) < totals.total && (
+              parseFloat(receivedAmount) < totals.grandTotal && (
                 <p className="text-xs text-destructive mt-1">
                   Cash sales require full payment
                 </p>
@@ -534,7 +620,7 @@ function PaymentDialog({
               createInvoiceMutation.isPending ||
               (partyType === "cash" &&
                 !!receivedAmount &&
-                parseFloat(receivedAmount) < totals.total)
+                parseFloat(receivedAmount) < totals.grandTotal)
             }
             data-testid="button-complete-sale"
           >
