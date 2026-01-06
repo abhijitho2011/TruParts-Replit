@@ -16,6 +16,7 @@ import {
   insertInvoiceItemSchema,
   insertPaymentSchema,
 } from "@shared/schema";
+import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 
 function getCurrentFinancialYear(): string {
   const now = new Date();
@@ -33,6 +34,8 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+
+  registerObjectStorageRoutes(app);
 
   app.get("/api/makes", async (_req, res) => {
     try {

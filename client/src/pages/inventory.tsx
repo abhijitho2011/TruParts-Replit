@@ -11,7 +11,11 @@ import {
   MoreVertical,
   X,
   ShoppingCart,
+  Upload,
+  ImageIcon,
+  Trash2,
 } from "lucide-react";
+import { useUpload } from "@/hooks/use-upload";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -90,6 +94,7 @@ const productFormSchema = z.object({
   openingStock: z.number().min(0, "Opening stock must be 0 or greater"),
   reorderLevel: z.number().min(0, "Reorder level must be 0 or greater"),
   skus: z.array(z.string()).min(1, "At least one SKU is required"),
+  imageUrls: z.array(z.string()).optional().default([]),
 });
 
 type ProductFormValues = z.infer<typeof productFormSchema>;
@@ -108,6 +113,11 @@ function ProductForm({
   const [skuList, setSkuList] = useState<string[]>(
     product?.skus?.map((s) => s.code) || []
   );
+  const [imageUrls, setImageUrls] = useState<string[]>(
+    product?.imageUrls || []
+  );
+  const [isUploading, setIsUploading] = useState(false);
+  const { getUploadParameters } = useUpload();
 
   const { data: makes } = useQuery<Make[]>({ queryKey: ["/api/makes"] });
   const { data: brands } = useQuery<Brand[]>({ queryKey: ["/api/brands"] });
@@ -132,6 +142,7 @@ function ProductForm({
       openingStock: product?.stockQuantity || 0,
       reorderLevel: product?.reorderLevel || 5,
       skus: product?.skus?.map((s) => s.code) || [],
+      imageUrls: product?.imageUrls || [],
     },
   });
 
@@ -207,11 +218,80 @@ function ProductForm({
   };
 
   const onSubmit = (data: ProductFormValues) => {
+    const submitData = { ...data, imageUrls };
     if (product) {
-      updateMutation.mutate(data);
+      updateMutation.mutate(submitData);
     } else {
-      createMutation.mutate(data);
+      createMutation.mutate(submitData);
     }
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    setIsUploading(true);
+    try {
+      for (const file of Array.from(files)) {
+        if (!file.type.startsWith("image/")) {
+          toast({
+            title: "Invalid file type",
+            description: "Please upload only image files",
+            variant: "destructive",
+          });
+          continue;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+          toast({
+            title: "File too large",
+            description: "Please upload images smaller than 5MB",
+            variant: "destructive",
+          });
+          continue;
+        }
+
+        const response = await fetch("/api/uploads/request-url", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: file.name,
+            size: file.size,
+            contentType: file.type,
+          }),
+        });
+
+        if (!response.ok) {
+          throw new Error("Failed to get upload URL");
+        }
+
+        const { uploadURL, objectPath } = await response.json();
+
+        await fetch(uploadURL, {
+          method: "PUT",
+          body: file,
+          headers: { "Content-Type": file.type },
+        });
+
+        setImageUrls((prev) => [...prev, objectPath]);
+        form.setValue("imageUrls", [...imageUrls, objectPath]);
+      }
+      toast({ title: "Image uploaded successfully" });
+    } catch (error) {
+      toast({
+        title: "Upload failed",
+        description: error instanceof Error ? error.message : "Unknown error",
+        variant: "destructive",
+      });
+    } finally {
+      setIsUploading(false);
+      e.target.value = "";
+    }
+  };
+
+  const removeImage = (index: number) => {
+    const newUrls = imageUrls.filter((_, i) => i !== index);
+    setImageUrls(newUrls);
+    form.setValue("imageUrls", newUrls);
   };
 
   return (
@@ -601,6 +681,68 @@ function ProductForm({
                   {form.formState.errors.skus.message}
                 </p>
               )}
+            </div>
+
+            <div>
+              <Label>Product Images</Label>
+              <div className="mt-2 space-y-3">
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleImageUpload}
+                    disabled={isUploading}
+                    className="hidden"
+                    id="image-upload"
+                    data-testid="input-product-images"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => document.getElementById("image-upload")?.click()}
+                    disabled={isUploading || imageUrls.length >= 5}
+                    data-testid="button-upload-image"
+                  >
+                    <Upload className="h-4 w-4 mr-2" />
+                    {isUploading ? "Uploading..." : "Upload Images"}
+                  </Button>
+                  <span className="text-xs text-muted-foreground">
+                    Max 5 images, 5MB each
+                  </span>
+                </div>
+                
+                {imageUrls.length > 0 && (
+                  <div className="flex flex-wrap gap-3">
+                    {imageUrls.map((url, index) => (
+                      <div key={index} className="relative group">
+                        <div className="h-20 w-20 rounded-md border bg-muted flex items-center justify-center overflow-hidden">
+                          <img
+                            src={url}
+                            alt={`Product image ${index + 1}`}
+                            className="h-full w-full object-cover"
+                            onError={(e) => {
+                              e.currentTarget.style.display = "none";
+                              e.currentTarget.parentElement?.querySelector(".fallback-icon")?.classList.remove("hidden");
+                            }}
+                          />
+                          <ImageIcon className="h-8 w-8 text-muted-foreground fallback-icon hidden" />
+                        </div>
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="icon"
+                          className="absolute -top-2 -right-2 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                          onClick={() => removeImage(index)}
+                          data-testid={`button-remove-image-${index}`}
+                        >
+                          <X className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
 
             <DialogFooter>

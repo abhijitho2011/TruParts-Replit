@@ -83,6 +83,7 @@ export const products = pgTable("products", {
   salePrice: decimal("sale_price", { precision: 12, scale: 2 }).notNull(),
   stockQuantity: integer("stock_quantity").notNull().default(0),
   reorderLevel: integer("reorder_level").notNull().default(5),
+  imageUrls: text("image_urls").array().default([]),
   isActive: boolean("is_active").notNull().default(true),
 });
 
