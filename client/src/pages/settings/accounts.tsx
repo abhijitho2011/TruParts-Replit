@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Edit, Wallet, Banknote, CreditCard, MoreVertical } from "lucide-react";
+import { Plus, Edit, Wallet, Banknote, CreditCard, MoreVertical, ArrowDownCircle, ArrowUpCircle, History, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import {
   DropdownMenu,
@@ -27,6 +28,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -41,7 +51,8 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { formatCurrency } from "@/lib/utils";
-import type { Account } from "@shared/schema";
+import { format } from "date-fns";
+import type { Account, Payment } from "@shared/schema";
 
 const accountFormSchema = z.object({
   name: z.string().min(1, "Account name is required"),
@@ -315,9 +326,138 @@ function AccountForm({
   );
 }
 
+function TransactionHistoryDialog({
+  account,
+  open,
+  onOpenChange,
+}: {
+  account: Account | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { data: transactions, isLoading } = useQuery<Payment[]>({
+    queryKey: ["/api/payments", { accountId: account?.id }],
+    queryFn: async () => {
+      if (!account) return [];
+      const res = await fetch(`/api/payments?accountId=${account.id}`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch transactions");
+      return res.json();
+    },
+    enabled: !!account && open,
+  });
+
+  const { data: parties } = useQuery<Party[]>({
+    queryKey: ["/api/parties"],
+    enabled: open,
+  });
+
+  const getPartyName = (partyId: number) => {
+    const party = parties?.find(p => p.id === partyId);
+    return party?.name || `Party #${partyId}`;
+  };
+
+  const totalIn = transactions?.filter(t => t.transactionType === "receipt")
+    .reduce((sum, t) => sum + parseFloat(t.amount), 0) || 0;
+  const totalOut = transactions?.filter(t => t.transactionType === "payment")
+    .reduce((sum, t) => sum + parseFloat(t.amount), 0) || 0;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[80vh]">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <History className="h-5 w-5" />
+            Transaction History - {account?.name}
+          </DialogTitle>
+          <DialogDescription>
+            All money transactions for this {account?.type} account
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex gap-4 py-2">
+          <div className="flex-1 p-3 rounded-md bg-green-500/10 border border-green-500/20">
+            <div className="flex items-center gap-2 text-green-600 dark:text-green-400">
+              <ArrowDownCircle className="h-4 w-4" />
+              <span className="text-sm font-medium">Money In</span>
+            </div>
+            <p className="text-lg font-semibold mt-1">{formatCurrency(totalIn)}</p>
+          </div>
+          <div className="flex-1 p-3 rounded-md bg-red-500/10 border border-red-500/20">
+            <div className="flex items-center gap-2 text-red-600 dark:text-red-400">
+              <ArrowUpCircle className="h-4 w-4" />
+              <span className="text-sm font-medium">Money Out</span>
+            </div>
+            <p className="text-lg font-semibold mt-1">{formatCurrency(totalOut)}</p>
+          </div>
+        </div>
+
+        <ScrollArea className="h-[400px]">
+          {isLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          ) : transactions && transactions.length > 0 ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Party</TableHead>
+                  <TableHead>Mode</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {transactions.map((txn) => (
+                  <TableRow key={txn.id} data-testid={`txn-row-${txn.id}`}>
+                    <TableCell className="text-sm">
+                      {format(new Date(txn.paymentDate), "dd MMM yyyy")}
+                    </TableCell>
+                    <TableCell>
+                      {txn.transactionType === "receipt" ? (
+                        <Badge variant="outline" className="bg-green-500/10 text-green-600 dark:text-green-400 border-green-500/30">
+                          <ArrowDownCircle className="h-3 w-3 mr-1" />
+                          Receipt
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/30">
+                          <ArrowUpCircle className="h-3 w-3 mr-1" />
+                          Payment
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-sm">{getPartyName(txn.partyId)}</TableCell>
+                    <TableCell>
+                      <Badge variant="secondary" className="capitalize">
+                        {txn.paymentMode}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className={`text-right font-mono ${txn.transactionType === "receipt" ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
+                      {txn.transactionType === "receipt" ? "+" : "-"}{formatCurrency(txn.amount)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : (
+            <div className="text-center py-12 text-muted-foreground">
+              <History className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p>No transactions found for this account</p>
+            </div>
+          )}
+        </ScrollArea>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export default function AccountsSettings() {
   const [formOpen, setFormOpen] = useState(false);
   const [selectedAccount, setSelectedAccount] = useState<Account | undefined>();
+  const [txnHistoryOpen, setTxnHistoryOpen] = useState(false);
+  const [txnAccount, setTxnAccount] = useState<Account | null>(null);
 
   const { data: accounts, isLoading } = useQuery<Account[]>({
     queryKey: ["/api/accounts"],
@@ -334,6 +474,11 @@ export default function AccountsSettings() {
   const openNewForm = () => {
     setSelectedAccount(undefined);
     setFormOpen(true);
+  };
+
+  const viewTransactions = (account: Account) => {
+    setTxnAccount(account);
+    setTxnHistoryOpen(true);
   };
 
   return (
@@ -400,6 +545,10 @@ export default function AccountsSettings() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => viewTransactions(account)}>
+                              <Eye className="h-4 w-4 mr-2" />
+                              View Transactions
+                            </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => openEditForm(account)}>
                               <Edit className="h-4 w-4 mr-2" />
                               Edit
@@ -459,6 +608,10 @@ export default function AccountsSettings() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => viewTransactions(account)}>
+                              <Eye className="h-4 w-4 mr-2" />
+                              View Transactions
+                            </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => openEditForm(account)}>
                               <Edit className="h-4 w-4 mr-2" />
                               Edit
@@ -479,6 +632,12 @@ export default function AccountsSettings() {
         open={formOpen}
         onOpenChange={setFormOpen}
         account={selectedAccount}
+      />
+
+      <TransactionHistoryDialog
+        account={txnAccount}
+        open={txnHistoryOpen}
+        onOpenChange={setTxnHistoryOpen}
       />
     </div>
   );

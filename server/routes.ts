@@ -560,7 +560,8 @@ export async function registerRoutes(
   app.get("/api/payments", async (req, res) => {
     try {
       const partyId = req.query.partyId ? parseInt(req.query.partyId as string) : undefined;
-      const payments = await storage.getPayments(partyId);
+      const accountId = req.query.accountId ? parseInt(req.query.accountId as string) : undefined;
+      const payments = await storage.getPayments(partyId, accountId);
       res.json(payments);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch payments" });

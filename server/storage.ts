@@ -85,7 +85,7 @@ export interface IStorage {
   getNextInvoiceNumber(financialYear: string, transactionType?: string): Promise<string>;
 
   createPayment(data: InsertPayment): Promise<Payment>;
-  getPayments(partyId?: number): Promise<Payment[]>;
+  getPayments(partyId?: number, accountId?: number): Promise<Payment[]>;
   createStandalonePayment(data: { partyId: number; amount: string; paymentMode: string; accountId: number; transactionType: string; notes?: string; paymentDate: string; invoiceId?: number | null }): Promise<Payment>;
   deletePayment(id: number): Promise<void>;
   deleteInvoice(id: number): Promise<void>;
@@ -592,9 +592,17 @@ export class DatabaseStorage implements IStorage {
     return payment;
   }
 
-  async getPayments(partyId?: number): Promise<Payment[]> {
+  async getPayments(partyId?: number, accountId?: number): Promise<Payment[]> {
+    let conditions = [];
     if (partyId) {
-      return db.select().from(payments).where(eq(payments.partyId, partyId)).orderBy(desc(payments.paymentDate));
+      conditions.push(eq(payments.partyId, partyId));
+    }
+    if (accountId) {
+      conditions.push(eq(payments.accountId, accountId));
+    }
+    
+    if (conditions.length > 0) {
+      return db.select().from(payments).where(and(...conditions)).orderBy(desc(payments.paymentDate));
     }
     return db.select().from(payments).orderBy(desc(payments.paymentDate));
   }
