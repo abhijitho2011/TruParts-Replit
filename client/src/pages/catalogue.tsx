@@ -3,8 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Search,
   Package,
-  ImageIcon,
-  Filter,
   X,
   Copy,
   Check,
@@ -13,7 +11,6 @@ import {
   Car,
   Tag,
   Boxes,
-  IndianRupee,
   CheckCircle2,
   XCircle,
   ChevronRight,
@@ -37,13 +34,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
 import { Separator } from "@/components/ui/separator";
 import { formatCurrency } from "@/lib/utils";
 import type { CatalogueProduct, Make, Brand, Category } from "@shared/schema";
@@ -365,144 +355,6 @@ function ProductDetailDialog({
   );
 }
 
-function FilterSheet({
-  filters,
-  setFilters,
-}: {
-  filters: { makeId?: string; brandId?: string; categoryId?: string; inStock?: string };
-  setFilters: (filters: { makeId?: string; brandId?: string; categoryId?: string; inStock?: string }) => void;
-}) {
-  const { data: makes } = useQuery<Make[]>({ queryKey: ["/api/makes"] });
-  const { data: brands } = useQuery<Brand[]>({ queryKey: ["/api/brands"] });
-  const { data: categories } = useQuery<Category[]>({ queryKey: ["/api/categories"] });
-
-  const clearFilters = () => {
-    setFilters({});
-  };
-
-  const hasFilters = filters.makeId || filters.brandId || filters.categoryId || filters.inStock;
-
-  return (
-    <Sheet>
-      <SheetTrigger asChild>
-        <Button variant="outline" data-testid="button-catalogue-filters">
-          <Filter className="h-4 w-4 mr-2" />
-          Filters
-          {hasFilters && (
-            <Badge variant="secondary" className="ml-2 bg-[#D9534F] text-white">
-              Active
-            </Badge>
-          )}
-        </Button>
-      </SheetTrigger>
-      <SheetContent>
-        <SheetHeader>
-          <SheetTitle className="flex items-center gap-2">
-            <Filter className="h-5 w-5" />
-            Filter Products
-          </SheetTitle>
-        </SheetHeader>
-        <div className="space-y-6 mt-6">
-          <div className="space-y-2">
-            <label className="text-sm font-medium flex items-center gap-2">
-              <Car className="h-4 w-4 text-muted-foreground" />
-              Car Make
-            </label>
-            <Select
-              value={filters.makeId || "all"}
-              onValueChange={(v) => setFilters({ ...filters, makeId: v === "all" ? undefined : v })}
-            >
-              <SelectTrigger data-testid="select-filter-make">
-                <SelectValue placeholder="All Makes" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Makes</SelectItem>
-                {makes?.map((make) => (
-                  <SelectItem key={make.id} value={make.id.toString()}>
-                    {make.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium flex items-center gap-2">
-              <Tag className="h-4 w-4 text-muted-foreground" />
-              Brand
-            </label>
-            <Select
-              value={filters.brandId || "all"}
-              onValueChange={(v) => setFilters({ ...filters, brandId: v === "all" ? undefined : v })}
-            >
-              <SelectTrigger data-testid="select-filter-brand">
-                <SelectValue placeholder="All Brands" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Brands</SelectItem>
-                {brands?.map((brand) => (
-                  <SelectItem key={brand.id} value={brand.id.toString()}>
-                    {brand.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium flex items-center gap-2">
-              <Boxes className="h-4 w-4 text-muted-foreground" />
-              Category
-            </label>
-            <Select
-              value={filters.categoryId || "all"}
-              onValueChange={(v) => setFilters({ ...filters, categoryId: v === "all" ? undefined : v })}
-            >
-              <SelectTrigger data-testid="select-filter-category">
-                <SelectValue placeholder="All Categories" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
-                {categories?.map((category) => (
-                  <SelectItem key={category.id} value={category.id.toString()}>
-                    {category.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
-              Stock Status
-            </label>
-            <Select
-              value={filters.inStock || "all"}
-              onValueChange={(v) => setFilters({ ...filters, inStock: v === "all" ? undefined : v })}
-            >
-              <SelectTrigger data-testid="select-filter-stock">
-                <SelectValue placeholder="All" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Products</SelectItem>
-                <SelectItem value="true">In Stock Only</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {hasFilters && (
-            <Button variant="outline" onClick={clearFilters} className="w-full mt-4">
-              <X className="h-4 w-4 mr-2" />
-              Clear All Filters
-            </Button>
-          )}
-        </div>
-      </SheetContent>
-    </Sheet>
-  );
-}
-
 export default function CataloguePage() {
   const [search, setSearch] = useState("");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
@@ -515,6 +367,10 @@ export default function CataloguePage() {
   const [selectedProduct, setSelectedProduct] = useState<CatalogueProduct | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  const { data: makes } = useQuery<Make[]>({ queryKey: ["/api/makes"] });
+  const { data: brands } = useQuery<Brand[]>({ queryKey: ["/api/brands"] });
+  const { data: categories } = useQuery<Category[]>({ queryKey: ["/api/categories"] });
 
   const queryParams = new URLSearchParams();
   if (search) queryParams.set("search", search);
@@ -542,8 +398,14 @@ export default function CataloguePage() {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const hasFilters = filters.makeId || filters.brandId || filters.categoryId || filters.inStock;
+
+  const clearFilters = () => {
+    setFilters({});
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="bg-gradient-to-r from-[#D9534F]/10 via-[#D9534F]/5 to-transparent -m-6 p-6 mb-0 border-b">
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>
@@ -579,7 +441,7 @@ export default function CataloguePage() {
         </div>
       </div>
 
-      <div className="flex items-center gap-4 flex-wrap">
+      <div className="flex items-center gap-4 flex-wrap pt-4">
         <div className="relative flex-1 min-w-[250px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
@@ -591,30 +453,103 @@ export default function CataloguePage() {
           />
         </div>
         
-        <div className="flex items-center gap-2">
-          <FilterSheet filters={filters} setFilters={setFilters} />
-          
-          <div className="flex border rounded-md">
-            <Button
-              variant={viewMode === "grid" ? "secondary" : "ghost"}
-              size="icon"
-              onClick={() => setViewMode("grid")}
-              className="rounded-r-none"
-              data-testid="button-view-grid"
-            >
-              <Grid3X3 className="h-4 w-4" />
-            </Button>
-            <Button
-              variant={viewMode === "list" ? "secondary" : "ghost"}
-              size="icon"
-              onClick={() => setViewMode("list")}
-              className="rounded-l-none"
-              data-testid="button-view-list"
-            >
-              <List className="h-4 w-4" />
-            </Button>
-          </div>
+        <div className="flex border rounded-md">
+          <Button
+            variant={viewMode === "grid" ? "secondary" : "ghost"}
+            size="icon"
+            onClick={() => setViewMode("grid")}
+            className="rounded-r-none"
+            data-testid="button-view-grid"
+          >
+            <Grid3X3 className="h-4 w-4" />
+          </Button>
+          <Button
+            variant={viewMode === "list" ? "secondary" : "ghost"}
+            size="icon"
+            onClick={() => setViewMode("list")}
+            className="rounded-l-none"
+            data-testid="button-view-list"
+          >
+            <List className="h-4 w-4" />
+          </Button>
         </div>
+      </div>
+
+      <div className="flex items-center gap-3 flex-wrap">
+        <Select
+          value={filters.makeId || "all"}
+          onValueChange={(v) => setFilters({ ...filters, makeId: v === "all" ? undefined : v })}
+        >
+          <SelectTrigger className="w-[160px]" data-testid="select-filter-make">
+            <Car className="h-4 w-4 mr-2 text-muted-foreground" />
+            <SelectValue placeholder="All Makes" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Makes</SelectItem>
+            {makes?.map((make) => (
+              <SelectItem key={make.id} value={make.id.toString()}>
+                {make.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select
+          value={filters.brandId || "all"}
+          onValueChange={(v) => setFilters({ ...filters, brandId: v === "all" ? undefined : v })}
+        >
+          <SelectTrigger className="w-[160px]" data-testid="select-filter-brand">
+            <Tag className="h-4 w-4 mr-2 text-muted-foreground" />
+            <SelectValue placeholder="All Brands" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Brands</SelectItem>
+            {brands?.map((brand) => (
+              <SelectItem key={brand.id} value={brand.id.toString()}>
+                {brand.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select
+          value={filters.categoryId || "all"}
+          onValueChange={(v) => setFilters({ ...filters, categoryId: v === "all" ? undefined : v })}
+        >
+          <SelectTrigger className="w-[160px]" data-testid="select-filter-category">
+            <Boxes className="h-4 w-4 mr-2 text-muted-foreground" />
+            <SelectValue placeholder="All Categories" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Categories</SelectItem>
+            {categories?.map((category) => (
+              <SelectItem key={category.id} value={category.id.toString()}>
+                {category.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select
+          value={filters.inStock || "all"}
+          onValueChange={(v) => setFilters({ ...filters, inStock: v === "all" ? undefined : v })}
+        >
+          <SelectTrigger className="w-[160px]" data-testid="select-filter-stock">
+            <CheckCircle2 className="h-4 w-4 mr-2 text-muted-foreground" />
+            <SelectValue placeholder="Stock Status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Products</SelectItem>
+            <SelectItem value="true">In Stock Only</SelectItem>
+          </SelectContent>
+        </Select>
+
+        {hasFilters && (
+          <Button variant="ghost" size="sm" onClick={clearFilters} data-testid="button-clear-filters">
+            <X className="h-4 w-4 mr-1" />
+            Clear
+          </Button>
+        )}
       </div>
 
       {isLoading ? (
@@ -677,7 +612,7 @@ export default function CataloguePage() {
             <p className="text-muted-foreground text-sm mt-1 max-w-sm mx-auto">
               Try adjusting your search terms or filters to find what you're looking for
             </p>
-            {(search || Object.keys(filters).some(k => filters[k as keyof typeof filters])) && (
+            {(search || hasFilters) && (
               <Button 
                 variant="outline" 
                 className="mt-4"
