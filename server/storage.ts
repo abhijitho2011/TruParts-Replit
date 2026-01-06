@@ -58,7 +58,7 @@ export interface IStorage {
   createBrand(data: InsertBrand): Promise<Brand>;
   updateBrand(id: number, data: Partial<InsertBrand>): Promise<Brand | undefined>;
 
-  getProducts(filters?: { search?: string; makeId?: number; brandId?: number; categoryId?: number; stockStatus?: string }): Promise<ProductWithRelations[]>;
+  getProducts(filters?: { search?: string; makeId?: number; modelId?: number; variantId?: number; brandId?: number; categoryId?: number; subCategoryId?: number; stockStatus?: string }): Promise<ProductWithRelations[]>;
   getProduct(id: number): Promise<ProductWithRelations | undefined>;
   getLowStockProducts(): Promise<ProductWithRelations[]>;
   createProduct(data: InsertProduct & { skus: string[]; openingStock: number }): Promise<Product>;
@@ -247,7 +247,7 @@ export class DatabaseStorage implements IStorage {
     return brand;
   }
 
-  async getProducts(filters?: { search?: string; makeId?: number; brandId?: number; categoryId?: number; stockStatus?: string }): Promise<ProductWithRelations[]> {
+  async getProducts(filters?: { search?: string; makeId?: number; modelId?: number; variantId?: number; brandId?: number; categoryId?: number; subCategoryId?: number; stockStatus?: string }): Promise<ProductWithRelations[]> {
     let result = await db.query.products.findMany({
       with: {
         brand: true,
@@ -272,11 +272,20 @@ export class DatabaseStorage implements IStorage {
       if (filters.makeId) {
         result = result.filter((p) => p.makeId === Number(filters.makeId));
       }
+      if (filters.modelId) {
+        result = result.filter((p) => p.modelId === Number(filters.modelId));
+      }
+      if (filters.variantId) {
+        result = result.filter((p) => p.variantId === Number(filters.variantId));
+      }
       if (filters.brandId) {
         result = result.filter((p) => p.brandId === Number(filters.brandId));
       }
       if (filters.categoryId) {
         result = result.filter((p) => p.categoryId === Number(filters.categoryId));
+      }
+      if (filters.subCategoryId) {
+        result = result.filter((p) => p.subCategoryId === Number(filters.subCategoryId));
       }
       if (filters.stockStatus) {
         result = result.filter((p) => {

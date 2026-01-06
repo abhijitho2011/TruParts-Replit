@@ -36,7 +36,7 @@ import {
 } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 import { formatCurrency } from "@/lib/utils";
-import type { CatalogueProduct, Make, Brand, Category } from "@shared/schema";
+import type { CatalogueProduct, Make, Model, Variant, Brand, Category, SubCategory } from "@shared/schema";
 
 interface CatalogueResponse {
   success: boolean;
@@ -360,24 +360,52 @@ export default function CataloguePage() {
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [filters, setFilters] = useState<{
     makeId?: string;
-    brandId?: string;
+    modelId?: string;
+    variantId?: string;
     categoryId?: string;
-    inStock?: string;
+    subCategoryId?: string;
+    brandId?: string;
   }>({});
   const [selectedProduct, setSelectedProduct] = useState<CatalogueProduct | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const { data: makes } = useQuery<Make[]>({ queryKey: ["/api/makes"] });
-  const { data: brands } = useQuery<Brand[]>({ queryKey: ["/api/brands"] });
+  const { data: models } = useQuery<Model[]>({ 
+    queryKey: ["/api/models", filters.makeId],
+    queryFn: async () => {
+      const url = filters.makeId ? `/api/models?makeId=${filters.makeId}` : '/api/models';
+      const res = await fetch(url);
+      return res.json();
+    },
+  });
+  const { data: variants } = useQuery<Variant[]>({ 
+    queryKey: ["/api/variants", filters.modelId],
+    queryFn: async () => {
+      const url = filters.modelId ? `/api/variants?modelId=${filters.modelId}` : '/api/variants';
+      const res = await fetch(url);
+      return res.json();
+    },
+  });
   const { data: categories } = useQuery<Category[]>({ queryKey: ["/api/categories"] });
+  const { data: subCategories } = useQuery<SubCategory[]>({ 
+    queryKey: ["/api/subcategories", filters.categoryId],
+    queryFn: async () => {
+      const url = filters.categoryId ? `/api/subcategories?categoryId=${filters.categoryId}` : '/api/subcategories';
+      const res = await fetch(url);
+      return res.json();
+    },
+  });
+  const { data: brands } = useQuery<Brand[]>({ queryKey: ["/api/brands"] });
 
   const queryParams = new URLSearchParams();
   if (search) queryParams.set("search", search);
   if (filters.makeId) queryParams.set("makeId", filters.makeId);
-  if (filters.brandId) queryParams.set("brandId", filters.brandId);
+  if (filters.modelId) queryParams.set("modelId", filters.modelId);
+  if (filters.variantId) queryParams.set("variantId", filters.variantId);
   if (filters.categoryId) queryParams.set("categoryId", filters.categoryId);
-  if (filters.inStock) queryParams.set("inStock", filters.inStock);
+  if (filters.subCategoryId) queryParams.set("subCategoryId", filters.subCategoryId);
+  if (filters.brandId) queryParams.set("brandId", filters.brandId);
 
   const { data, isLoading } = useQuery<CatalogueResponse>({
     queryKey: ["/api/catalogue/products", queryParams.toString()],
@@ -398,10 +426,27 @@ export default function CataloguePage() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const hasFilters = filters.makeId || filters.brandId || filters.categoryId || filters.inStock;
+  const hasFilters = filters.makeId || filters.modelId || filters.variantId || filters.categoryId || filters.subCategoryId || filters.brandId;
 
   const clearFilters = () => {
     setFilters({});
+  };
+
+  const updateFilter = (key: keyof typeof filters, value: string | undefined) => {
+    const newFilters = { ...filters, [key]: value };
+    
+    if (key === "makeId") {
+      newFilters.modelId = undefined;
+      newFilters.variantId = undefined;
+    }
+    if (key === "modelId") {
+      newFilters.variantId = undefined;
+    }
+    if (key === "categoryId") {
+      newFilters.subCategoryId = undefined;
+    }
+    
+    setFilters(newFilters);
   };
 
   return (
@@ -478,11 +523,10 @@ export default function CataloguePage() {
       <div className="flex items-center gap-3 flex-wrap">
         <Select
           value={filters.makeId || "all"}
-          onValueChange={(v) => setFilters({ ...filters, makeId: v === "all" ? undefined : v })}
+          onValueChange={(v) => updateFilter("makeId", v === "all" ? undefined : v)}
         >
-          <SelectTrigger className="w-[160px]" data-testid="select-filter-make">
-            <Car className="h-4 w-4 mr-2 text-muted-foreground" />
-            <SelectValue placeholder="All Makes" />
+          <SelectTrigger className="w-[140px]" data-testid="select-filter-make">
+            <SelectValue placeholder="Make" />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Makes</SelectItem>
@@ -495,18 +539,36 @@ export default function CataloguePage() {
         </Select>
 
         <Select
-          value={filters.brandId || "all"}
-          onValueChange={(v) => setFilters({ ...filters, brandId: v === "all" ? undefined : v })}
+          value={filters.modelId || "all"}
+          onValueChange={(v) => updateFilter("modelId", v === "all" ? undefined : v)}
+          disabled={!filters.makeId}
         >
-          <SelectTrigger className="w-[160px]" data-testid="select-filter-brand">
-            <Tag className="h-4 w-4 mr-2 text-muted-foreground" />
-            <SelectValue placeholder="All Brands" />
+          <SelectTrigger className="w-[140px]" data-testid="select-filter-model">
+            <SelectValue placeholder="Model" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Brands</SelectItem>
-            {brands?.map((brand) => (
-              <SelectItem key={brand.id} value={brand.id.toString()}>
-                {brand.name}
+            <SelectItem value="all">All Models</SelectItem>
+            {models?.map((model) => (
+              <SelectItem key={model.id} value={model.id.toString()}>
+                {model.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select
+          value={filters.variantId || "all"}
+          onValueChange={(v) => updateFilter("variantId", v === "all" ? undefined : v)}
+          disabled={!filters.modelId}
+        >
+          <SelectTrigger className="w-[140px]" data-testid="select-filter-variant">
+            <SelectValue placeholder="Variant" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Variants</SelectItem>
+            {variants?.map((variant) => (
+              <SelectItem key={variant.id} value={variant.id.toString()}>
+                {variant.name}
               </SelectItem>
             ))}
           </SelectContent>
@@ -514,11 +576,10 @@ export default function CataloguePage() {
 
         <Select
           value={filters.categoryId || "all"}
-          onValueChange={(v) => setFilters({ ...filters, categoryId: v === "all" ? undefined : v })}
+          onValueChange={(v) => updateFilter("categoryId", v === "all" ? undefined : v)}
         >
-          <SelectTrigger className="w-[160px]" data-testid="select-filter-category">
-            <Boxes className="h-4 w-4 mr-2 text-muted-foreground" />
-            <SelectValue placeholder="All Categories" />
+          <SelectTrigger className="w-[140px]" data-testid="select-filter-category">
+            <SelectValue placeholder="Category" />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Categories</SelectItem>
@@ -531,16 +592,37 @@ export default function CataloguePage() {
         </Select>
 
         <Select
-          value={filters.inStock || "all"}
-          onValueChange={(v) => setFilters({ ...filters, inStock: v === "all" ? undefined : v })}
+          value={filters.subCategoryId || "all"}
+          onValueChange={(v) => updateFilter("subCategoryId", v === "all" ? undefined : v)}
+          disabled={!filters.categoryId}
         >
-          <SelectTrigger className="w-[160px]" data-testid="select-filter-stock">
-            <CheckCircle2 className="h-4 w-4 mr-2 text-muted-foreground" />
-            <SelectValue placeholder="Stock Status" />
+          <SelectTrigger className="w-[140px]" data-testid="select-filter-subcategory">
+            <SelectValue placeholder="Sub Category" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Products</SelectItem>
-            <SelectItem value="true">In Stock Only</SelectItem>
+            <SelectItem value="all">All Sub Categories</SelectItem>
+            {subCategories?.map((subCategory) => (
+              <SelectItem key={subCategory.id} value={subCategory.id.toString()}>
+                {subCategory.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select
+          value={filters.brandId || "all"}
+          onValueChange={(v) => updateFilter("brandId", v === "all" ? undefined : v)}
+        >
+          <SelectTrigger className="w-[140px]" data-testid="select-filter-brand">
+            <SelectValue placeholder="Brand" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Brands</SelectItem>
+            {brands?.map((brand) => (
+              <SelectItem key={brand.id} value={brand.id.toString()}>
+                {brand.name}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
 

@@ -660,13 +660,16 @@ export async function registerRoutes(
   // Excludes sensitive purchase price information
   app.get("/api/catalogue/products", async (req, res) => {
     try {
-      const { search, makeId, brandId, categoryId, inStock } = req.query;
+      const { search, makeId, modelId, variantId, brandId, categoryId, subCategoryId, inStock } = req.query;
       
       const products = await storage.getProducts({
         search: search as string,
         makeId: makeId ? parseInt(makeId as string) : undefined,
+        modelId: modelId ? parseInt(modelId as string) : undefined,
+        variantId: variantId ? parseInt(variantId as string) : undefined,
         brandId: brandId ? parseInt(brandId as string) : undefined,
         categoryId: categoryId ? parseInt(categoryId as string) : undefined,
+        subCategoryId: subCategoryId ? parseInt(subCategoryId as string) : undefined,
         stockStatus: inStock === "true" ? "inStock" : undefined,
       });
 
