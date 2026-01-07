@@ -116,6 +116,8 @@ export const parties = pgTable("parties", {
   gstin: text("gstin"),
   address: text("address"),
   phone: text("phone"),
+  latitude: decimal("latitude", { precision: 10, scale: 7 }),
+  longitude: decimal("longitude", { precision: 10, scale: 7 }),
   creditLimit: decimal("credit_limit", { precision: 12, scale: 2 }).notNull().default("0"),
   openingBalance: decimal("opening_balance", { precision: 12, scale: 2 }).notNull().default("0"),
   currentBalance: decimal("current_balance", { precision: 12, scale: 2 }).notNull().default("0"),

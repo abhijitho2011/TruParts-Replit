@@ -52,6 +52,8 @@ const partyFormSchema = z.object({
   gstin: z.string().optional(),
   address: z.string().optional(),
   phone: z.string().optional(),
+  latitude: z.string().optional(),
+  longitude: z.string().optional(),
   creditLimit: z.string().optional(),
   openingBalance: z.string().optional(),
 });
@@ -76,6 +78,8 @@ function PartyForm({
       gstin: party?.gstin || "",
       address: party?.address || "",
       phone: party?.phone || "",
+      latitude: party?.latitude || "",
+      longitude: party?.longitude || "",
       creditLimit: party?.creditLimit || "0",
       openingBalance: party?.openingBalance || "0",
     },
@@ -206,6 +210,48 @@ function PartyForm({
                 </FormItem>
               )}
             />
+
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="latitude"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Latitude (Optional)</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        step="0.0000001"
+                        placeholder="e.g., 19.0760"
+                        {...field}
+                        data-testid="input-latitude"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="longitude"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Longitude (Optional)</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        step="0.0000001"
+                        placeholder="e.g., 72.8777"
+                        {...field}
+                        data-testid="input-longitude"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
 
             <div className="grid grid-cols-2 gap-4">
               <FormField
