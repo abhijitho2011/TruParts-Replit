@@ -13,7 +13,10 @@ import {
   Upload,
   ImageIcon,
   Trash2,
+  Download,
+  FileSpreadsheet,
 } from "lucide-react";
+import * as XLSX from "xlsx";
 import { useUpload } from "@/hooks/use-upload";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -979,6 +982,7 @@ export default function Inventory() {
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [formOpen, setFormOpen] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<
     ProductWithRelations | undefined
   >();
@@ -1037,10 +1041,115 @@ export default function Inventory() {
             Manage your products and stock levels
           </p>
         </div>
-        <Button onClick={openNewForm} data-testid="button-add-product">
-          <Plus className="h-4 w-4 mr-2" />
-          Add Product
-        </Button>
+        <div className="flex gap-2 flex-wrap">
+          <Button
+            variant="outline"
+            onClick={() => {
+              window.location.href = "/api/products/sample-excel";
+            }}
+            data-testid="button-download-sample"
+          >
+            <FileSpreadsheet className="h-4 w-4 mr-2" />
+            Sample Format
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => {
+              window.location.href = "/api/products/export-excel";
+            }}
+            data-testid="button-download-inventory"
+          >
+            <Download className="h-4 w-4 mr-2" />
+            Download
+          </Button>
+          <label>
+            <Button
+              variant="outline"
+              asChild
+              disabled={uploading}
+              data-testid="button-upload-inventory"
+            >
+              <span>
+                <Upload className="h-4 w-4 mr-2" />
+                {uploading ? "Uploading..." : "Upload"}
+                <input
+                  type="file"
+                  accept=".xlsx,.xls"
+                  className="hidden"
+                  disabled={uploading}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    
+                    // Check file size (max 5MB)
+                    if (file.size > 5 * 1024 * 1024) {
+                      toast({
+                        title: "File Too Large",
+                        description: "Maximum file size is 5MB",
+                        variant: "destructive",
+                      });
+                      e.target.value = "";
+                      return;
+                    }
+                    
+                    setUploading(true);
+                    const reader = new FileReader();
+                    reader.onload = async (evt) => {
+                      try {
+                        const data = evt.target?.result;
+                        const workbook = XLSX.read(data, { type: "binary" });
+                        const sheetName = workbook.SheetNames[0];
+                        const sheet = workbook.Sheets[sheetName];
+                        const jsonData = XLSX.utils.sheet_to_json(sheet);
+                        
+                        const res = await fetch("/api/products/import-excel", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ data: jsonData }),
+                          credentials: "include",
+                        });
+                        
+                        if (res.ok) {
+                          const result = await res.json();
+                          queryClient.invalidateQueries({ queryKey: ["/api/products"] });
+                          toast({
+                            title: "Import Complete",
+                            description: `${result.success} products imported, ${result.failed} failed`,
+                            variant: result.failed > 0 ? "destructive" : "default",
+                          });
+                          if (result.errors?.length > 0) {
+                            console.log("Import errors:", result.errors);
+                          }
+                        } else {
+                          const error = await res.json();
+                          toast({
+                            title: "Import Failed",
+                            description: error.error || "Failed to import data",
+                            variant: "destructive",
+                          });
+                        }
+                      } catch (err) {
+                        toast({
+                          title: "Error",
+                          description: "Error reading file",
+                          variant: "destructive",
+                        });
+                      } finally {
+                        setUploading(false);
+                      }
+                      e.target.value = "";
+                    };
+                    reader.readAsBinaryString(file);
+                  }}
+                />
+              </span>
+            </Button>
+          </label>
+          <Button onClick={openNewForm} data-testid="button-add-product">
+            <Plus className="h-4 w-4 mr-2" />
+            Add Product
+          </Button>
+        </div>
       </div>
 
       <div className="space-y-3">

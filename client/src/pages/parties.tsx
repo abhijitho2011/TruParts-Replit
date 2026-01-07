@@ -11,6 +11,7 @@ import {
   Phone,
   MapPin,
   CreditCard,
+  Download,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -357,10 +358,22 @@ export default function Parties() {
             Manage your customers and suppliers
           </p>
         </div>
-        <Button onClick={openNewForm} data-testid="button-add-party">
-          <Plus className="h-4 w-4 mr-2" />
-          Add Party
-        </Button>
+        <div className="flex gap-2 flex-wrap">
+          <Button
+            variant="outline"
+            onClick={() => {
+              window.location.href = "/api/parties/export-excel";
+            }}
+            data-testid="button-download-parties"
+          >
+            <Download className="h-4 w-4 mr-2" />
+            Download Excel
+          </Button>
+          <Button onClick={openNewForm} data-testid="button-add-party">
+            <Plus className="h-4 w-4 mr-2" />
+            Add Party
+          </Button>
+        </div>
       </div>
 
       <div className="relative max-w-md">

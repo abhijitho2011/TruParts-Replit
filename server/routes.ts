@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { z } from "zod";
+import * as XLSX from "xlsx";
 import {
   insertMakeSchema,
   insertModelSchema,
@@ -390,6 +391,204 @@ export async function registerRoutes(
     }
   });
 
+  // Export inventory to Excel
+  app.get("/api/products/export-excel", async (_req, res) => {
+    try {
+      const products = await storage.getProducts({});
+      const data = products.map(p => ({
+        "Name": p.name,
+        "SKUs": p.skus?.map(s => s.code).join(", ") || "",
+        "Brand": p.brand?.name || "",
+        "Category": p.category?.name || "",
+        "Sub Category": p.subCategory?.name || "",
+        "Make": p.make?.name || "",
+        "Model": p.model?.name || "",
+        "Variant": p.variant?.name || "",
+        "Purchase Price": p.purchasePrice,
+        "Sale Price": p.salePrice,
+        "GST %": p.gstPercent,
+        "Stock Quantity": p.stockQuantity,
+        "Reorder Level": p.reorderLevel,
+        "Active": p.isActive ? "Yes" : "No",
+      }));
+      const ws = XLSX.utils.json_to_sheet(data);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Inventory");
+      const buffer = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
+      res.setHeader("Content-Disposition", "attachment; filename=inventory.xlsx");
+      res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      res.send(buffer);
+    } catch (error) {
+      console.error("Error exporting inventory:", error);
+      res.status(500).json({ error: "Failed to export inventory" });
+    }
+  });
+
+  // Download sample inventory upload format
+  app.get("/api/products/sample-excel", async (_req, res) => {
+    try {
+      const makes = await storage.getMakes();
+      const models = await storage.getModels();
+      const variants = await storage.getVariants();
+      const categories = await storage.getCategories();
+      const subCategories = await storage.getSubCategories();
+      const brands = await storage.getBrands();
+
+      // Sample data row
+      const sampleData = [{
+        "Name": "Sample Product",
+        "SKU": "SKU001",
+        "Brand": brands[0]?.name || "Brand Name",
+        "Category": categories[0]?.name || "Category Name",
+        "Sub Category": subCategories[0]?.name || "Sub Category Name",
+        "Make": makes[0]?.name || "Make Name",
+        "Model": models[0]?.name || "Model Name",
+        "Variant": variants[0]?.name || "Variant Name",
+        "Purchase Price": "100.00",
+        "Sale Price": "150.00",
+        "GST %": "18",
+        "Stock Quantity": "10",
+        "Reorder Level": "5",
+      }];
+
+      // Reference data sheets
+      const makesData = makes.map(m => ({ "ID": m.id, "Name": m.name }));
+      const modelsData = models.map(m => ({ "ID": m.id, "Name": m.name, "Make ID": m.makeId }));
+      const variantsData = variants.map(v => ({ "ID": v.id, "Name": v.name, "Model ID": v.modelId }));
+      const categoriesData = categories.map(c => ({ "ID": c.id, "Name": c.name }));
+      const subCategoriesData = subCategories.map(s => ({ "ID": s.id, "Name": s.name, "Category ID": s.categoryId }));
+      const brandsData = brands.map(b => ({ "ID": b.id, "Name": b.name }));
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sampleData), "Upload Template");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(makesData), "Makes");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(modelsData), "Models");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(variantsData), "Variants");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(categoriesData), "Categories");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(subCategoriesData), "Sub Categories");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(brandsData), "Brands");
+
+      const buffer = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
+      res.setHeader("Content-Disposition", "attachment; filename=inventory-upload-template.xlsx");
+      res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      res.send(buffer);
+    } catch (error) {
+      console.error("Error creating sample Excel:", error);
+      res.status(500).json({ error: "Failed to create sample Excel" });
+    }
+  });
+
+  // Bulk import inventory from Excel - with validation
+  const importRowSchema = z.object({
+    "Name": z.string().min(1, "Name is required"),
+    "SKU": z.string().min(1, "SKU is required"),
+    "Brand": z.string().min(1, "Brand is required"),
+    "Category": z.string().min(1, "Category is required"),
+    "Sub Category": z.string().optional(),
+    "Make": z.string().min(1, "Make is required"),
+    "Model": z.string().min(1, "Model is required"),
+    "Variant": z.string().min(1, "Variant is required"),
+    "Purchase Price": z.union([z.string(), z.number()]).transform(v => String(v || "0")),
+    "Sale Price": z.union([z.string(), z.number()]).transform(v => String(v || "0")),
+    "GST %": z.union([z.string(), z.number()]).optional().transform(v => String(v || "18")),
+    "Stock Quantity": z.union([z.string(), z.number()]).optional().transform(v => parseInt(String(v)) || 0),
+    "Reorder Level": z.union([z.string(), z.number()]).optional().transform(v => parseInt(String(v)) || 5),
+  });
+
+  app.post("/api/products/import-excel", async (req, res) => {
+    try {
+      const { data } = req.body;
+      if (!Array.isArray(data)) {
+        return res.status(400).json({ error: "Invalid data format - expected array" });
+      }
+      if (data.length === 0) {
+        return res.status(400).json({ error: "No data provided" });
+      }
+      if (data.length > 500) {
+        return res.status(400).json({ error: "Maximum 500 rows allowed per import" });
+      }
+
+      // Fetch fresh reference data
+      const makes = await storage.getMakes();
+      const models = await storage.getModels();
+      const variants = await storage.getVariants();
+      const categories = await storage.getCategories();
+      const subCategories = await storage.getSubCategories();
+      const brands = await storage.getBrands();
+
+      const results = { success: 0, failed: 0, errors: [] as string[] };
+
+      for (let i = 0; i < data.length; i++) {
+        const row = data[i];
+        const rowNum = i + 2; // Excel row number (header is row 1)
+        
+        try {
+          // Validate row structure
+          const parsed = importRowSchema.safeParse(row);
+          if (!parsed.success) {
+            results.failed++;
+            const errorMessages = parsed.error.errors.map(e => e.message).join(", ");
+            results.errors.push(`Row ${rowNum}: ${errorMessages}`);
+            continue;
+          }
+          const validRow = parsed.data;
+
+          // Find references (case-insensitive)
+          const make = makes.find(m => m.name.toLowerCase() === validRow["Make"].toLowerCase());
+          const model = models.find(m => m.name.toLowerCase() === validRow["Model"].toLowerCase());
+          const variant = variants.find(v => v.name.toLowerCase() === validRow["Variant"].toLowerCase());
+          const category = categories.find(c => c.name.toLowerCase() === validRow["Category"].toLowerCase());
+          const subCategory = validRow["Sub Category"] 
+            ? subCategories.find(s => s.name.toLowerCase() === validRow["Sub Category"]!.toLowerCase())
+            : undefined;
+          const brand = brands.find(b => b.name.toLowerCase() === validRow["Brand"].toLowerCase());
+
+          const missing = [];
+          if (!make) missing.push("Make");
+          if (!model) missing.push("Model");
+          if (!variant) missing.push("Variant");
+          if (!category) missing.push("Category");
+          if (!brand) missing.push("Brand");
+
+          if (missing.length > 0) {
+            results.failed++;
+            results.errors.push(`Row ${rowNum} "${validRow["Name"]}": Not found: ${missing.join(", ")}`);
+            continue;
+          }
+
+          const productData = {
+            name: validRow["Name"],
+            brandId: brand!.id,
+            categoryId: category!.id,
+            subCategoryId: subCategory?.id,
+            makeId: make!.id,
+            modelId: model!.id,
+            variantId: variant!.id,
+            gstPercent: validRow["GST %"],
+            purchasePrice: validRow["Purchase Price"],
+            salePrice: validRow["Sale Price"],
+            stockQuantity: validRow["Stock Quantity"],
+            reorderLevel: validRow["Reorder Level"],
+            skus: [validRow["SKU"]],
+            openingStock: validRow["Stock Quantity"],
+          };
+
+          await storage.createProduct(productData);
+          results.success++;
+        } catch (err) {
+          results.failed++;
+          const name = row["Name"] || "Unknown";
+          results.errors.push(`Row ${rowNum} "${name}": ${String(err)}`);
+        }
+      }
+
+      res.json(results);
+    } catch (error) {
+      console.error("Error importing inventory:", error);
+      res.status(500).json({ error: "Failed to import inventory" });
+    }
+  });
+
   app.get("/api/parties", async (req, res) => {
     try {
       const search = req.query.search as string | undefined;
@@ -443,6 +642,36 @@ export async function registerRoutes(
       } else {
         res.status(500).json({ error: "Failed to update party" });
       }
+    }
+  });
+
+  // Export parties to Excel
+  app.get("/api/parties/export-excel", async (_req, res) => {
+    try {
+      const parties = await storage.getParties();
+      const data = parties.map(p => ({
+        "Name": p.name,
+        "Type": p.partyType,
+        "GSTIN": p.gstin || "",
+        "Phone": p.phone || "",
+        "Address": p.address || "",
+        "Latitude": p.latitude || "",
+        "Longitude": p.longitude || "",
+        "Credit Limit": p.creditLimit,
+        "Opening Balance": p.openingBalance,
+        "Current Balance": p.currentBalance,
+        "Active": p.isActive ? "Yes" : "No",
+      }));
+      const ws = XLSX.utils.json_to_sheet(data);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Parties");
+      const buffer = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
+      res.setHeader("Content-Disposition", "attachment; filename=parties.xlsx");
+      res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      res.send(buffer);
+    } catch (error) {
+      console.error("Error exporting parties:", error);
+      res.status(500).json({ error: "Failed to export parties" });
     }
   });
 
