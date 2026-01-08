@@ -33,7 +33,6 @@ import Catalogue from "@/pages/catalogue";
 import PublicCatalogue from "@/pages/public-catalogue";
 import OnlineOrders from "@/pages/online-orders";
 import Integrations from "@/pages/integrations";
-import POS from "@/pages/pos";
 import Login from "@/pages/login";
 import { Loader2 } from "lucide-react";
 
@@ -41,7 +40,6 @@ function ERPRouter() {
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
-      <Route path="/pos" component={POS} />
       <Route path="/inventory" component={Inventory} />
       <Route path="/purchase" component={Purchase} />
       <Route path="/sales" component={Sales} />

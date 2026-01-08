@@ -24,7 +24,6 @@ import {
   Shield,
   UserCog,
   LogOut,
-  Monitor,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -53,7 +52,6 @@ import logoImage from "@assets/WhatsApp_Image_2026-01-06_at_6.52.06_PM_176770602
 
 const mainNavItems = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
-  { title: "POS", url: "/pos", icon: Monitor },
   { title: "Inventory", url: "/inventory", icon: Package },
   { title: "Cart", url: "/cart", icon: ShoppingCart },
   { title: "Sale Orders", url: "/sale-orders", icon: FileText },
