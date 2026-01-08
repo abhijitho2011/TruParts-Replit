@@ -4,6 +4,7 @@ import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
 import type { UserSession } from "@shared/schema";
+import { seedRBACIfNeeded } from "./auto-seed";
 
 declare module "express-session" {
   interface SessionData {
@@ -84,6 +85,7 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  await seedRBACIfNeeded();
   await registerRoutes(httpServer, app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
