@@ -60,7 +60,6 @@ function ProductSearch({
   const [search, setSearch] = useState("");
   const [scanDialogOpen, setScanDialogOpen] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
-  const [scanCode, setScanCode] = useState("");
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const { toast } = useToast();
 
@@ -159,7 +158,6 @@ function ProductSearch({
   const closeScanDialog = async () => {
     await stopScanner();
     setScanDialogOpen(false);
-    setScanCode("");
   };
 
   useEffect(() => {
@@ -231,31 +229,6 @@ function ProductSearch({
                 Stop Camera
               </Button>
             )}
-            
-            <Separator />
-            
-            <div>
-              <Label className="text-sm text-muted-foreground mb-2 block">
-                Or enter code manually:
-              </Label>
-              <div className="flex gap-2">
-                <Input
-                  placeholder="Enter barcode/SKU..."
-                  value={scanCode}
-                  onChange={(e) => setScanCode(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      searchAndAddProduct(scanCode);
-                    }
-                  }}
-                  className="flex-1 font-mono"
-                  data-testid="input-scan-code"
-                />
-                <Button onClick={() => searchAndAddProduct(scanCode)} data-testid="button-scan-submit">
-                  Search
-                </Button>
-              </div>
-            </div>
           </div>
         </DialogContent>
       </Dialog>
