@@ -1095,7 +1095,7 @@ export default function Inventory() {
     ProductWithRelations | undefined
   >();
 
-  const handleAddToCart = (product: ProductWithRelations) => {
+  const handleAddToCart = async (product: ProductWithRelations) => {
     if (product.stockQuantity <= 0) {
       toast({
         title: "Out of Stock",
@@ -1104,11 +1104,19 @@ export default function Inventory() {
       });
       return;
     }
-    addToSalesCart(product);
-    toast({ 
-      title: `Added ${product.name} to cart`,
-      description: "Go to Sales to complete the invoice",
-    });
+    try {
+      await addToSalesCart(product);
+      toast({ 
+        title: `Added ${product.name} to cart`,
+        description: "Go to Cart to complete the order",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to add product to cart",
+        variant: "destructive",
+      });
+    }
   };
 
   const buildProductsUrl = () => {
