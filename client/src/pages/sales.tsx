@@ -316,10 +316,14 @@ function PaymentDialog({
   
   // Auto-select first account when payment mode changes or accounts load
   useEffect(() => {
-    if (filteredAccounts && filteredAccounts.length > 0 && !selectedAccountId) {
-      setSelectedAccountId(filteredAccounts[0].id.toString());
+    if (filteredAccounts && filteredAccounts.length > 0) {
+      // Check if current selection is valid for this payment mode
+      const currentAccountValid = filteredAccounts.some(a => a.id.toString() === selectedAccountId);
+      if (!currentAccountValid) {
+        setSelectedAccountId(filteredAccounts[0].id.toString());
+      }
     }
-  }, [filteredAccounts, selectedAccountId]);
+  }, [filteredAccounts, paymentMode]);
   
   const selectedAccount = accounts?.find((a) => a.id.toString() === selectedAccountId);
 
