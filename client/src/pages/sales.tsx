@@ -40,7 +40,6 @@ import {
   calculateGstFromInclusive,
   getCurrentFinancialYear,
 } from "@/lib/utils";
-import { getSalesCart, clearSalesCart, setSalesCart } from "@/lib/cartStore";
 import type {
   ProductWithRelations,
   Party,
@@ -647,22 +646,6 @@ function PaymentDialog({
 export default function Sales() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
-
-  useEffect(() => {
-    const savedCart = getSalesCart();
-    if (savedCart.length > 0) {
-      setCart(savedCart);
-    }
-  }, []);
-
-  // Write-through persistence - sync cart to localStorage whenever it changes
-  useEffect(() => {
-    if (cart.length > 0) {
-      setSalesCart(cart);
-    } else {
-      clearSalesCart();
-    }
-  }, [cart]);
 
   const addToCart = (product: ProductWithRelations) => {
     setCart((prev) => {
