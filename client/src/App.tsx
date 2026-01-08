@@ -28,6 +28,8 @@ import BrandsSettings from "@/pages/settings/brands";
 import AccountsSettings from "@/pages/settings/accounts";
 import Catalogue from "@/pages/catalogue";
 import PublicCatalogue from "@/pages/public-catalogue";
+import OnlineOrders from "@/pages/online-orders";
+import Integrations from "@/pages/integrations";
 
 function ERPRouter() {
   return (
@@ -45,6 +47,8 @@ function ERPRouter() {
       <Route path="/ledger" component={Ledger} />
       <Route path="/reports" component={Reports} />
       <Route path="/catalogue" component={Catalogue} />
+      <Route path="/online-orders" component={OnlineOrders} />
+      <Route path="/integrations" component={Integrations} />
       <Route path="/settings/makes" component={MakesSettings} />
       <Route path="/settings/models" component={ModelsSettings} />
       <Route path="/settings/variants" component={VariantsSettings} />

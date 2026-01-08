@@ -332,6 +332,113 @@ export const stockAdjustmentsRelations = relations(stockAdjustments, ({ one }) =
   product: one(products, { fields: [stockAdjustments.productId], references: [products.id] }),
 }));
 
+// ============= PAYMENT PROVIDERS =============
+export const paymentProviders = pgTable("payment_providers", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  name: text("name").notNull(), // 'razorpay', 'payu', 'paytm'
+  displayName: text("display_name").notNull(),
+  isActive: boolean("is_active").notNull().default(false),
+  isConfigured: boolean("is_configured").notNull().default(false),
+  config: text("config"), // JSON string for non-sensitive config
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// ============= SHIPPING PROVIDERS =============
+export const shippingProviders = pgTable("shipping_providers", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  name: text("name").notNull(), // 'shiprocket', 'delhivery'
+  displayName: text("display_name").notNull(),
+  isActive: boolean("is_active").notNull().default(false),
+  isConfigured: boolean("is_configured").notNull().default(false),
+  config: text("config"), // JSON string for non-sensitive config
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// ============= ONLINE ORDERS (PUBLIC E-COMMERCE) =============
+export const onlineOrders = pgTable("online_orders", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  orderNumber: text("order_number").notNull().unique(),
+  orderDate: date("order_date").notNull(),
+  channel: text("channel").notNull().default("website"), // 'website', 'whatsapp'
+  status: text("status").notNull().default("pending"), // 'pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'
+  paymentStatus: text("payment_status").notNull().default("pending"), // 'pending', 'paid', 'failed', 'refunded'
+  
+  // Customer info
+  customerName: text("customer_name").notNull(),
+  customerPhone: text("customer_phone").notNull(),
+  customerEmail: text("customer_email"),
+  
+  // Shipping address
+  shippingAddress: text("shipping_address").notNull(),
+  shippingCity: text("shipping_city").notNull(),
+  shippingState: text("shipping_state").notNull(),
+  shippingPincode: text("shipping_pincode").notNull(),
+  
+  // Amounts
+  subtotal: decimal("subtotal", { precision: 12, scale: 2 }).notNull(),
+  cgstAmount: decimal("cgst_amount", { precision: 10, scale: 2 }).notNull(),
+  sgstAmount: decimal("sgst_amount", { precision: 10, scale: 2 }).notNull(),
+  shippingAmount: decimal("shipping_amount", { precision: 10, scale: 2 }).notNull().default("0"),
+  grandTotal: decimal("grand_total", { precision: 12, scale: 2 }).notNull(),
+  
+  // Payment tracking
+  paymentProviderId: integer("payment_provider_id").references(() => paymentProviders.id),
+  paymentOrderId: text("payment_order_id"), // Provider's order ID
+  paymentTransactionId: text("payment_transaction_id"), // Provider's transaction ID
+  
+  // Shipping tracking
+  shippingProviderId: integer("shipping_provider_id").references(() => shippingProviders.id),
+  trackingNumber: text("tracking_number"),
+  shippingLabel: text("shipping_label"), // URL or reference
+  
+  // WhatsApp specific
+  whatsappChatId: text("whatsapp_chat_id"),
+  
+  // Notes
+  notes: text("notes"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const onlineOrdersRelations = relations(onlineOrders, ({ one, many }) => ({
+  paymentProvider: one(paymentProviders, { fields: [onlineOrders.paymentProviderId], references: [paymentProviders.id] }),
+  shippingProvider: one(shippingProviders, { fields: [onlineOrders.shippingProviderId], references: [shippingProviders.id] }),
+  items: many(onlineOrderItems),
+}));
+
+export const onlineOrderItems = pgTable("online_order_items", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  onlineOrderId: integer("online_order_id").notNull().references(() => onlineOrders.id),
+  productId: integer("product_id").notNull().references(() => products.id),
+  skuCode: text("sku_code"),
+  productName: text("product_name").notNull(),
+  quantity: integer("quantity").notNull(),
+  unitPrice: decimal("unit_price", { precision: 12, scale: 2 }).notNull(),
+  gstPercent: decimal("gst_percent", { precision: 5, scale: 2 }).notNull(),
+  taxableAmount: decimal("taxable_amount", { precision: 12, scale: 2 }).notNull(),
+  cgstAmount: decimal("cgst_amount", { precision: 10, scale: 2 }).notNull(),
+  sgstAmount: decimal("sgst_amount", { precision: 10, scale: 2 }).notNull(),
+  totalAmount: decimal("total_amount", { precision: 12, scale: 2 }).notNull(),
+});
+
+export const onlineOrderItemsRelations = relations(onlineOrderItems, ({ one }) => ({
+  onlineOrder: one(onlineOrders, { fields: [onlineOrderItems.onlineOrderId], references: [onlineOrders.id] }),
+  product: one(products, { fields: [onlineOrderItems.productId], references: [products.id] }),
+}));
+
+// ============= WHATSAPP CONFIGURATION =============
+export const whatsappConfig = pgTable("whatsapp_config", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  isActive: boolean("is_active").notNull().default(false),
+  isConfigured: boolean("is_configured").notNull().default(false),
+  phoneNumberId: text("phone_number_id"),
+  businessAccountId: text("business_account_id"),
+  catalogId: text("catalog_id"),
+  webhookVerifyToken: text("webhook_verify_token"),
+  lastSyncAt: timestamp("last_sync_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 // ============= INSERT SCHEMAS =============
 export const insertMakeSchema = createInsertSchema(makes).omit({ id: true });
 export const insertModelSchema = createInsertSchema(models).omit({ id: true });
@@ -352,6 +459,11 @@ export const insertSaleOrderSchema = createInsertSchema(saleOrders).omit({ id: t
 export const insertSaleOrderItemSchema = createInsertSchema(saleOrderItems).omit({ id: true });
 export const insertPurchaseOrderSchema = createInsertSchema(purchaseOrders).omit({ id: true, createdAt: true });
 export const insertPurchaseOrderItemSchema = createInsertSchema(purchaseOrderItems).omit({ id: true });
+export const insertPaymentProviderSchema = createInsertSchema(paymentProviders).omit({ id: true, createdAt: true });
+export const insertShippingProviderSchema = createInsertSchema(shippingProviders).omit({ id: true, createdAt: true });
+export const insertOnlineOrderSchema = createInsertSchema(onlineOrders).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertOnlineOrderItemSchema = createInsertSchema(onlineOrderItems).omit({ id: true });
+export const insertWhatsappConfigSchema = createInsertSchema(whatsappConfig).omit({ id: true, createdAt: true });
 
 // ============= TYPES =============
 export type Make = typeof makes.$inferSelect;
@@ -392,6 +504,16 @@ export type PurchaseOrder = typeof purchaseOrders.$inferSelect;
 export type InsertPurchaseOrder = z.infer<typeof insertPurchaseOrderSchema>;
 export type PurchaseOrderItem = typeof purchaseOrderItems.$inferSelect;
 export type InsertPurchaseOrderItem = z.infer<typeof insertPurchaseOrderItemSchema>;
+export type PaymentProvider = typeof paymentProviders.$inferSelect;
+export type InsertPaymentProvider = z.infer<typeof insertPaymentProviderSchema>;
+export type ShippingProvider = typeof shippingProviders.$inferSelect;
+export type InsertShippingProvider = z.infer<typeof insertShippingProviderSchema>;
+export type OnlineOrder = typeof onlineOrders.$inferSelect;
+export type InsertOnlineOrder = z.infer<typeof insertOnlineOrderSchema>;
+export type OnlineOrderItem = typeof onlineOrderItems.$inferSelect;
+export type InsertOnlineOrderItem = z.infer<typeof insertOnlineOrderItemSchema>;
+export type WhatsappConfig = typeof whatsappConfig.$inferSelect;
+export type InsertWhatsappConfig = z.infer<typeof insertWhatsappConfigSchema>;
 
 // ============= EXTENDED TYPES FOR FRONTEND =============
 export type ProductWithRelations = Product & {
@@ -433,6 +555,12 @@ export type SaleOrderWithItems = SaleOrder & {
 export type PurchaseOrderWithItems = PurchaseOrder & {
   party?: Party;
   items?: PurchaseOrderItem[];
+};
+
+export type OnlineOrderWithItems = OnlineOrder & {
+  items?: OnlineOrderItem[];
+  paymentProvider?: PaymentProvider | null;
+  shippingProvider?: ShippingProvider | null;
 };
 
 // Cart types for frontend

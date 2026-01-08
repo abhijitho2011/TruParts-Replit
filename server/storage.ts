@@ -4,7 +4,8 @@ import {
   makes, models, variants, categories, subCategories, brands,
   products, skus, parties, accounts, invoices, invoiceItems,
   payments, stockAdjustments, cartItems, saleOrders, saleOrderItems,
-  purchaseOrders, purchaseOrderItems,
+  purchaseOrders, purchaseOrderItems, paymentProviders, shippingProviders,
+  onlineOrders, onlineOrderItems, whatsappConfig,
   type Make, type InsertMake,
   type Model, type InsertModel,
   type Variant, type InsertVariant,
@@ -23,6 +24,11 @@ import {
   type SaleOrderItem, type InsertSaleOrderItem,
   type PurchaseOrder, type InsertPurchaseOrder,
   type PurchaseOrderItem, type InsertPurchaseOrderItem,
+  type PaymentProvider, type InsertPaymentProvider,
+  type ShippingProvider, type InsertShippingProvider,
+  type OnlineOrder, type InsertOnlineOrder,
+  type OnlineOrderItem, type InsertOnlineOrderItem,
+  type WhatsappConfig, type InsertWhatsappConfig,
   type ProductWithRelations,
   type ModelWithMake,
   type VariantWithModel,
@@ -31,6 +37,8 @@ import {
   type CartItemWithProduct,
   type SaleOrderWithItems,
   type PurchaseOrderWithItems,
+  type OnlineOrderWithItems,
+  type CatalogueProduct,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -130,6 +138,37 @@ export interface IStorage {
   updatePurchaseOrderStatus(id: number, status: string): Promise<PurchaseOrder | undefined>;
   deletePurchaseOrder(id: number): Promise<void>;
   getNextPurchaseOrderNumber(): Promise<string>;
+
+  // Public Catalogue operations
+  getCatalogueProducts(filters?: { search?: string; makeId?: number; modelId?: number; categoryId?: number }): Promise<CatalogueProduct[]>;
+  getCatalogueProduct(id: number): Promise<CatalogueProduct | undefined>;
+
+  // Payment Provider operations
+  getPaymentProviders(): Promise<PaymentProvider[]>;
+  getPaymentProvider(id: number): Promise<PaymentProvider | undefined>;
+  createPaymentProvider(data: InsertPaymentProvider): Promise<PaymentProvider>;
+  updatePaymentProvider(id: number, data: Partial<InsertPaymentProvider>): Promise<PaymentProvider | undefined>;
+  getActivePaymentProvider(): Promise<PaymentProvider | undefined>;
+
+  // Shipping Provider operations
+  getShippingProviders(): Promise<ShippingProvider[]>;
+  getShippingProvider(id: number): Promise<ShippingProvider | undefined>;
+  createShippingProvider(data: InsertShippingProvider): Promise<ShippingProvider>;
+  updateShippingProvider(id: number, data: Partial<InsertShippingProvider>): Promise<ShippingProvider | undefined>;
+  getActiveShippingProvider(): Promise<ShippingProvider | undefined>;
+
+  // Online Order operations
+  getOnlineOrders(): Promise<OnlineOrderWithItems[]>;
+  getOnlineOrder(id: number): Promise<OnlineOrderWithItems | undefined>;
+  createOnlineOrder(data: InsertOnlineOrder, items: Omit<InsertOnlineOrderItem, 'onlineOrderId'>[]): Promise<OnlineOrder>;
+  updateOnlineOrderStatus(id: number, status: string): Promise<OnlineOrder | undefined>;
+  updateOnlineOrderPaymentStatus(id: number, paymentStatus: string, transactionId?: string): Promise<OnlineOrder | undefined>;
+  updateOnlineOrderShipping(id: number, trackingNumber: string, shippingLabel?: string): Promise<OnlineOrder | undefined>;
+  getNextOnlineOrderNumber(): Promise<string>;
+
+  // WhatsApp Config operations
+  getWhatsappConfig(): Promise<WhatsappConfig | undefined>;
+  updateWhatsappConfig(data: Partial<InsertWhatsappConfig>): Promise<WhatsappConfig>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1083,6 +1122,213 @@ export class DatabaseStorage implements IStorage {
     
     const count = (result?.count || 0) + 1;
     return `PO-${String(count).padStart(5, '0')}`;
+  }
+
+  // ============= PUBLIC CATALOGUE =============
+  async getCatalogueProducts(filters?: { search?: string; makeId?: number; modelId?: number; categoryId?: number }): Promise<CatalogueProduct[]> {
+    const allProducts = await db.query.products.findMany({
+      where: filters?.search ? ilike(products.name, `%${filters.search}%`) : undefined,
+      with: { brand: true, category: true, subCategory: true, make: true, model: true, variant: true, skus: true },
+    });
+
+    return allProducts
+      .filter(p => p.isActive && p.stockQuantity > 0)
+      .filter(p => !filters?.makeId || p.makeId === filters.makeId)
+      .filter(p => !filters?.modelId || p.modelId === filters.modelId)
+      .filter(p => !filters?.categoryId || p.categoryId === filters.categoryId)
+      .map(p => ({
+        id: p.id,
+        name: p.name,
+        brandName: p.brand?.name || '',
+        categoryName: p.category?.name || '',
+        subCategoryName: p.subCategory?.name || '',
+        makeName: p.make?.name || '',
+        modelName: p.model?.name || '',
+        variantName: p.variant?.name || '',
+        hsCode: p.hsCode,
+        gstPercent: p.gstPercent,
+        salePrice: p.salePrice,
+        stockQuantity: p.stockQuantity,
+        inStock: p.stockQuantity > 0,
+        imageUrls: p.imageUrls,
+        skus: p.skus?.map(s => s.code) || [],
+      }));
+  }
+
+  async getCatalogueProduct(id: number): Promise<CatalogueProduct | undefined> {
+    const p = await db.query.products.findFirst({
+      where: eq(products.id, id),
+      with: { brand: true, category: true, subCategory: true, make: true, model: true, variant: true, skus: true },
+    });
+    if (!p || !p.isActive) return undefined;
+    
+    return {
+      id: p.id,
+      name: p.name,
+      brandName: p.brand?.name || '',
+      categoryName: p.category?.name || '',
+      subCategoryName: p.subCategory?.name || '',
+      makeName: p.make?.name || '',
+      modelName: p.model?.name || '',
+      variantName: p.variant?.name || '',
+      hsCode: p.hsCode,
+      gstPercent: p.gstPercent,
+      salePrice: p.salePrice,
+      stockQuantity: p.stockQuantity,
+      inStock: p.stockQuantity > 0,
+      imageUrls: p.imageUrls,
+      skus: p.skus?.map(s => s.code) || [],
+    };
+  }
+
+  // ============= PAYMENT PROVIDERS =============
+  async getPaymentProviders(): Promise<PaymentProvider[]> {
+    return db.select().from(paymentProviders).orderBy(paymentProviders.displayName);
+  }
+
+  async getPaymentProvider(id: number): Promise<PaymentProvider | undefined> {
+    const [provider] = await db.select().from(paymentProviders).where(eq(paymentProviders.id, id));
+    return provider;
+  }
+
+  async createPaymentProvider(data: InsertPaymentProvider): Promise<PaymentProvider> {
+    const [provider] = await db.insert(paymentProviders).values(data).returning();
+    return provider;
+  }
+
+  async updatePaymentProvider(id: number, data: Partial<InsertPaymentProvider>): Promise<PaymentProvider | undefined> {
+    const [provider] = await db.update(paymentProviders).set(data).where(eq(paymentProviders.id, id)).returning();
+    return provider;
+  }
+
+  async getActivePaymentProvider(): Promise<PaymentProvider | undefined> {
+    const [provider] = await db.select().from(paymentProviders).where(and(eq(paymentProviders.isActive, true), eq(paymentProviders.isConfigured, true)));
+    return provider;
+  }
+
+  // ============= SHIPPING PROVIDERS =============
+  async getShippingProviders(): Promise<ShippingProvider[]> {
+    return db.select().from(shippingProviders).orderBy(shippingProviders.displayName);
+  }
+
+  async getShippingProvider(id: number): Promise<ShippingProvider | undefined> {
+    const [provider] = await db.select().from(shippingProviders).where(eq(shippingProviders.id, id));
+    return provider;
+  }
+
+  async createShippingProvider(data: InsertShippingProvider): Promise<ShippingProvider> {
+    const [provider] = await db.insert(shippingProviders).values(data).returning();
+    return provider;
+  }
+
+  async updateShippingProvider(id: number, data: Partial<InsertShippingProvider>): Promise<ShippingProvider | undefined> {
+    const [provider] = await db.update(shippingProviders).set(data).where(eq(shippingProviders.id, id)).returning();
+    return provider;
+  }
+
+  async getActiveShippingProvider(): Promise<ShippingProvider | undefined> {
+    const [provider] = await db.select().from(shippingProviders).where(and(eq(shippingProviders.isActive, true), eq(shippingProviders.isConfigured, true)));
+    return provider;
+  }
+
+  // ============= ONLINE ORDERS =============
+  async getOnlineOrders(): Promise<OnlineOrderWithItems[]> {
+    const orders = await db.select().from(onlineOrders).orderBy(desc(onlineOrders.createdAt));
+    const result: OnlineOrderWithItems[] = [];
+    
+    for (const order of orders) {
+      const items = await db.select().from(onlineOrderItems).where(eq(onlineOrderItems.onlineOrderId, order.id));
+      const paymentProvider = order.paymentProviderId ? await this.getPaymentProvider(order.paymentProviderId) : null;
+      const shippingProvider = order.shippingProviderId ? await this.getShippingProvider(order.shippingProviderId) : null;
+      
+      result.push({
+        ...order,
+        items,
+        paymentProvider,
+        shippingProvider,
+      });
+    }
+    
+    return result;
+  }
+
+  async getOnlineOrder(id: number): Promise<OnlineOrderWithItems | undefined> {
+    const [order] = await db.select().from(onlineOrders).where(eq(onlineOrders.id, id));
+    if (!order) return undefined;
+    
+    const items = await db.select().from(onlineOrderItems).where(eq(onlineOrderItems.onlineOrderId, id));
+    const paymentProvider = order.paymentProviderId ? await this.getPaymentProvider(order.paymentProviderId) : null;
+    const shippingProvider = order.shippingProviderId ? await this.getShippingProvider(order.shippingProviderId) : null;
+    
+    return {
+      ...order,
+      items,
+      paymentProvider,
+      shippingProvider,
+    };
+  }
+
+  async createOnlineOrder(data: InsertOnlineOrder, items: Omit<InsertOnlineOrderItem, 'onlineOrderId'>[]): Promise<OnlineOrder> {
+    const [order] = await db.insert(onlineOrders).values(data).returning();
+    
+    for (const item of items) {
+      await db.insert(onlineOrderItems).values({
+        ...item,
+        onlineOrderId: order.id,
+      });
+    }
+    
+    return order;
+  }
+
+  async updateOnlineOrderStatus(id: number, status: string): Promise<OnlineOrder | undefined> {
+    const [order] = await db.update(onlineOrders)
+      .set({ status, updatedAt: new Date() })
+      .where(eq(onlineOrders.id, id))
+      .returning();
+    return order;
+  }
+
+  async updateOnlineOrderPaymentStatus(id: number, paymentStatus: string, transactionId?: string): Promise<OnlineOrder | undefined> {
+    const [order] = await db.update(onlineOrders)
+      .set({ paymentStatus, paymentTransactionId: transactionId || null, updatedAt: new Date() })
+      .where(eq(onlineOrders.id, id))
+      .returning();
+    return order;
+  }
+
+  async updateOnlineOrderShipping(id: number, trackingNumber: string, shippingLabel?: string): Promise<OnlineOrder | undefined> {
+    const [order] = await db.update(onlineOrders)
+      .set({ trackingNumber, shippingLabel: shippingLabel || null, status: 'shipped', updatedAt: new Date() })
+      .where(eq(onlineOrders.id, id))
+      .returning();
+    return order;
+  }
+
+  async getNextOnlineOrderNumber(): Promise<string> {
+    const [result] = await db.select({
+      count: sql<number>`COUNT(*)`,
+    }).from(onlineOrders);
+    
+    const count = (result?.count || 0) + 1;
+    return `WEB-${String(count).padStart(5, '0')}`;
+  }
+
+  // ============= WHATSAPP CONFIG =============
+  async getWhatsappConfig(): Promise<WhatsappConfig | undefined> {
+    const [config] = await db.select().from(whatsappConfig).limit(1);
+    return config;
+  }
+
+  async updateWhatsappConfig(data: Partial<InsertWhatsappConfig>): Promise<WhatsappConfig> {
+    const existing = await this.getWhatsappConfig();
+    if (existing) {
+      const [config] = await db.update(whatsappConfig).set(data).where(eq(whatsappConfig.id, existing.id)).returning();
+      return config;
+    } else {
+      const [config] = await db.insert(whatsappConfig).values(data as InsertWhatsappConfig).returning();
+      return config;
+    }
   }
 }
 

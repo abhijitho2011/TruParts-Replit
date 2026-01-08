@@ -19,6 +19,8 @@ import {
   CheckSquare,
   BookMarked,
   ClipboardList,
+  Globe,
+  Plug,
 } from "lucide-react";
 import {
   Sidebar,
@@ -57,6 +59,8 @@ const mainNavItems = [
   { title: "Ledger", url: "/ledger", icon: BookOpen },
   { title: "Reports", url: "/reports", icon: BarChart3 },
   { title: "Catalogue", url: "/catalogue", icon: BookMarked },
+  { title: "Online Orders", url: "/online-orders", icon: Globe },
+  { title: "Integrations", url: "/integrations", icon: Plug },
 ];
 
 const settingsItems = [

@@ -1274,5 +1274,309 @@ export async function registerRoutes(
     }
   });
 
+  // ============= PUBLIC CATALOGUE API (NO AUTH) =============
+  app.get("/public/catalogue", async (req, res) => {
+    try {
+      const search = req.query.search as string | undefined;
+      const makeId = req.query.makeId ? parseInt(req.query.makeId as string) : undefined;
+      const modelId = req.query.modelId ? parseInt(req.query.modelId as string) : undefined;
+      const categoryId = req.query.categoryId ? parseInt(req.query.categoryId as string) : undefined;
+      
+      const products = await storage.getCatalogueProducts({ search, makeId, modelId, categoryId });
+      res.json(products);
+    } catch (error) {
+      console.error("Catalogue fetch error:", error);
+      res.status(500).json({ error: "Failed to fetch catalogue" });
+    }
+  });
+
+  app.get("/public/catalogue/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const product = await storage.getCatalogueProduct(id);
+      if (!product) {
+        return res.status(404).json({ error: "Product not found" });
+      }
+      res.json(product);
+    } catch (error) {
+      console.error("Catalogue product fetch error:", error);
+      res.status(500).json({ error: "Failed to fetch product" });
+    }
+  });
+
+  app.get("/public/makes", async (req, res) => {
+    try {
+      const makes = await storage.getMakes();
+      res.json(makes.filter(m => m.isActive));
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch makes" });
+    }
+  });
+
+  app.get("/public/models", async (req, res) => {
+    try {
+      const makeId = req.query.makeId ? parseInt(req.query.makeId as string) : undefined;
+      const models = await storage.getModels(makeId);
+      res.json(models.filter(m => m.isActive));
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch models" });
+    }
+  });
+
+  app.get("/public/categories", async (req, res) => {
+    try {
+      const categories = await storage.getCategories();
+      res.json(categories.filter(c => c.isActive));
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch categories" });
+    }
+  });
+
+  // ============= ONLINE ORDERS API =============
+  app.get("/api/online-orders", async (req, res) => {
+    try {
+      const orders = await storage.getOnlineOrders();
+      res.json(orders);
+    } catch (error) {
+      console.error("Online orders fetch error:", error);
+      res.status(500).json({ error: "Failed to fetch online orders" });
+    }
+  });
+
+  app.get("/api/online-orders/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const order = await storage.getOnlineOrder(id);
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      res.json(order);
+    } catch (error) {
+      console.error("Online order fetch error:", error);
+      res.status(500).json({ error: "Failed to fetch order" });
+    }
+  });
+
+  app.post("/public/online-orders", async (req, res) => {
+    try {
+      const { items, ...orderData } = req.body;
+      const orderNumber = await storage.getNextOnlineOrderNumber();
+      const order = await storage.createOnlineOrder(
+        { ...orderData, orderNumber, orderDate: new Date().toISOString().split('T')[0] },
+        items
+      );
+      res.status(201).json(order);
+    } catch (error) {
+      console.error("Online order create error:", error);
+      res.status(500).json({ error: "Failed to create order" });
+    }
+  });
+
+  app.patch("/api/online-orders/:id/status", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { status } = req.body;
+      const order = await storage.updateOnlineOrderStatus(id, status);
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      res.json(order);
+    } catch (error) {
+      console.error("Online order status update error:", error);
+      res.status(500).json({ error: "Failed to update order status" });
+    }
+  });
+
+  app.patch("/api/online-orders/:id/payment", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { paymentStatus, transactionId } = req.body;
+      const order = await storage.updateOnlineOrderPaymentStatus(id, paymentStatus, transactionId);
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      res.json(order);
+    } catch (error) {
+      console.error("Online order payment update error:", error);
+      res.status(500).json({ error: "Failed to update payment status" });
+    }
+  });
+
+  app.patch("/api/online-orders/:id/shipping", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { trackingNumber, shippingLabel } = req.body;
+      const order = await storage.updateOnlineOrderShipping(id, trackingNumber, shippingLabel);
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      res.json(order);
+    } catch (error) {
+      console.error("Online order shipping update error:", error);
+      res.status(500).json({ error: "Failed to update shipping" });
+    }
+  });
+
+  // ============= PAYMENT PROVIDERS API =============
+  app.get("/api/payment-providers", async (req, res) => {
+    try {
+      const providers = await storage.getPaymentProviders();
+      res.json(providers);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch payment providers" });
+    }
+  });
+
+  app.post("/api/payment-providers", async (req, res) => {
+    try {
+      const provider = await storage.createPaymentProvider(req.body);
+      res.status(201).json(provider);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create payment provider" });
+    }
+  });
+
+  app.patch("/api/payment-providers/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const provider = await storage.updatePaymentProvider(id, req.body);
+      if (!provider) {
+        return res.status(404).json({ error: "Provider not found" });
+      }
+      res.json(provider);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update payment provider" });
+    }
+  });
+
+  // ============= SHIPPING PROVIDERS API =============
+  app.get("/api/shipping-providers", async (req, res) => {
+    try {
+      const providers = await storage.getShippingProviders();
+      res.json(providers);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch shipping providers" });
+    }
+  });
+
+  app.post("/api/shipping-providers", async (req, res) => {
+    try {
+      const provider = await storage.createShippingProvider(req.body);
+      res.status(201).json(provider);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create shipping provider" });
+    }
+  });
+
+  app.patch("/api/shipping-providers/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const provider = await storage.updateShippingProvider(id, req.body);
+      if (!provider) {
+        return res.status(404).json({ error: "Provider not found" });
+      }
+      res.json(provider);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update shipping provider" });
+    }
+  });
+
+  // ============= WHATSAPP CONFIG API =============
+  app.get("/api/whatsapp-config", async (req, res) => {
+    try {
+      const config = await storage.getWhatsappConfig();
+      res.json(config || { isActive: false, isConfigured: false });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch WhatsApp config" });
+    }
+  });
+
+  app.patch("/api/whatsapp-config", async (req, res) => {
+    try {
+      const config = await storage.updateWhatsappConfig(req.body);
+      res.json(config);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update WhatsApp config" });
+    }
+  });
+
+  // ============= PAYMENT GATEWAY WEBHOOKS (Infrastructure) =============
+  app.post("/webhooks/razorpay", async (req, res) => {
+    try {
+      // TODO: Verify Razorpay signature and process payment
+      console.log("Razorpay webhook received:", req.body);
+      res.json({ status: "received" });
+    } catch (error) {
+      res.status(500).json({ error: "Webhook processing failed" });
+    }
+  });
+
+  app.post("/webhooks/payu", async (req, res) => {
+    try {
+      // TODO: Verify PayU signature and process payment
+      console.log("PayU webhook received:", req.body);
+      res.json({ status: "received" });
+    } catch (error) {
+      res.status(500).json({ error: "Webhook processing failed" });
+    }
+  });
+
+  app.post("/webhooks/paytm", async (req, res) => {
+    try {
+      // TODO: Verify Paytm signature and process payment
+      console.log("Paytm webhook received:", req.body);
+      res.json({ status: "received" });
+    } catch (error) {
+      res.status(500).json({ error: "Webhook processing failed" });
+    }
+  });
+
+  // ============= SHIPPING GATEWAY WEBHOOKS (Infrastructure) =============
+  app.post("/webhooks/shiprocket", async (req, res) => {
+    try {
+      // TODO: Process Shiprocket status update
+      console.log("Shiprocket webhook received:", req.body);
+      res.json({ status: "received" });
+    } catch (error) {
+      res.status(500).json({ error: "Webhook processing failed" });
+    }
+  });
+
+  app.post("/webhooks/delhivery", async (req, res) => {
+    try {
+      // TODO: Process Delhivery status update
+      console.log("Delhivery webhook received:", req.body);
+      res.json({ status: "received" });
+    } catch (error) {
+      res.status(500).json({ error: "Webhook processing failed" });
+    }
+  });
+
+  // ============= WHATSAPP WEBHOOK (Infrastructure) =============
+  app.get("/webhooks/whatsapp", async (req, res) => {
+    // Verification endpoint for WhatsApp Business API
+    const mode = req.query['hub.mode'];
+    const token = req.query['hub.verify_token'];
+    const challenge = req.query['hub.challenge'];
+    
+    const config = await storage.getWhatsappConfig();
+    if (mode === 'subscribe' && token === config?.webhookVerifyToken) {
+      res.status(200).send(challenge);
+    } else {
+      res.sendStatus(403);
+    }
+  });
+
+  app.post("/webhooks/whatsapp", async (req, res) => {
+    try {
+      // TODO: Process WhatsApp messages and create orders
+      console.log("WhatsApp webhook received:", JSON.stringify(req.body, null, 2));
+      res.sendStatus(200);
+    } catch (error) {
+      console.error("WhatsApp webhook error:", error);
+      res.sendStatus(500);
+    }
+  });
+
   return httpServer;
 }
