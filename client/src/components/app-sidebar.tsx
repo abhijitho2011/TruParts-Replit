@@ -18,6 +18,7 @@ import {
   BarChart3,
   CheckSquare,
   BookMarked,
+  ClipboardList,
 } from "lucide-react";
 import {
   Sidebar,
@@ -45,8 +46,11 @@ import logoImage from "@assets/WhatsApp_Image_2026-01-06_at_6.52.06_PM_176770602
 const mainNavItems = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
   { title: "Inventory", url: "/inventory", icon: Package },
+  { title: "Cart", url: "/cart", icon: ShoppingCart },
+  { title: "Sale Orders", url: "/sale-orders", icon: FileText },
+  { title: "Purchase Orders", url: "/purchase-orders", icon: ClipboardList },
   { title: "Purchase", url: "/purchase", icon: Truck },
-  { title: "Sales", url: "/sales", icon: ShoppingCart },
+  { title: "Sales", url: "/sales", icon: CreditCard },
   { title: "Invoices", url: "/invoices", icon: FileText },
   { title: "Payments", url: "/payments", icon: CreditCard },
   { title: "Parties", url: "/parties", icon: Users },

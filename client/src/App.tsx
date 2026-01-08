@@ -17,6 +17,9 @@ import Invoices from "@/pages/invoices";
 import Payments from "@/pages/payments";
 import Ledger from "@/pages/ledger";
 import Reports from "@/pages/reports";
+import Cart from "@/pages/cart";
+import SaleOrders from "@/pages/sale-orders";
+import PurchaseOrders from "@/pages/purchase-orders";
 import MakesSettings from "@/pages/settings/makes";
 import ModelsSettings from "@/pages/settings/models";
 import VariantsSettings from "@/pages/settings/variants";
@@ -33,6 +36,9 @@ function ERPRouter() {
       <Route path="/inventory" component={Inventory} />
       <Route path="/purchase" component={Purchase} />
       <Route path="/sales" component={Sales} />
+      <Route path="/cart" component={Cart} />
+      <Route path="/sale-orders" component={SaleOrders} />
+      <Route path="/purchase-orders" component={PurchaseOrders} />
       <Route path="/invoices" component={Invoices} />
       <Route path="/payments" component={Payments} />
       <Route path="/parties" component={Parties} />
