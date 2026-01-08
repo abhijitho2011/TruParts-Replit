@@ -788,11 +788,25 @@ export async function registerRoutes(
 
   app.post("/api/invoices", async (req, res) => {
     try {
-      const invoiceSchema = insertInvoiceSchema.omit({ invoiceNumber: true }).extend({
-        items: z.array(insertInvoiceItemSchema.omit({ invoiceId: true })),
+      const invoiceItemSchema = z.object({
+        productId: z.number(),
+        skuCode: z.string().nullable().optional(),
+        productName: z.string(),
+        quantity: z.number(),
+        unitPrice: z.union([z.string(), z.number()]),
+        gstPercent: z.union([z.string(), z.number()]),
+        taxableAmount: z.union([z.string(), z.number()]),
+        cgstAmount: z.union([z.string(), z.number()]),
+        sgstAmount: z.union([z.string(), z.number()]),
+        totalAmount: z.union([z.string(), z.number()]),
+      });
+      const requestSchema = z.object({
+        items: z.array(invoiceItemSchema),
+        saleOrderId: z.number().nullable().optional(),
       });
       
-      const { items, ...invoiceData } = invoiceSchema.parse(req.body);
+      const invoiceData = insertInvoiceSchema.parse(req.body) as any;
+      const { items, saleOrderId } = requestSchema.parse(req.body);
       
       const financialYear = invoiceData.financialYear || getCurrentFinancialYear();
       const transactionType = invoiceData.transactionType || 'sale';
@@ -811,6 +825,11 @@ export async function registerRoutes(
         },
         items
       );
+      
+      // Mark sale order as invoiced if provided
+      if (saleOrderId) {
+        await storage.updateSaleOrderStatus(saleOrderId, "invoiced");
+      }
       
       res.status(201).json(invoice);
     } catch (error) {

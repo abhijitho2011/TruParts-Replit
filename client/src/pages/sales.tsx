@@ -246,11 +246,13 @@ function PaymentDialog({
   onOpenChange,
   cart,
   onComplete,
+  saleOrderId,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   cart: CartItem[];
   onComplete: () => void;
+  saleOrderId: number | null;
 }) {
   const { toast } = useToast();
   const [partyType, setPartyType] = useState<"cash" | "party">("cash");
@@ -365,6 +367,7 @@ function PaymentDialog({
         paymentMode,
         accountId: selectedAccountId ? parseInt(selectedAccountId) : null,
         financialYear: getCurrentFinancialYear(),
+        saleOrderId: saleOrderId,
         items,
       });
     },
@@ -372,6 +375,9 @@ function PaymentDialog({
       queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
       queryClient.invalidateQueries({ queryKey: ["/api/products"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/accounts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/sale-orders"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/parties"] });
       toast({ title: "Invoice created successfully" });
       onComplete();
       onOpenChange(false);
@@ -649,6 +655,7 @@ export default function Sales() {
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [isLoadingFromOrder, setIsLoadingFromOrder] = useState(false);
   const [processedOrderIds, setProcessedOrderIds] = useState<Set<number>>(new Set());
+  const [currentSaleOrderId, setCurrentSaleOrderId] = useState<number | null>(null);
   const searchString = useSearch();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -702,6 +709,7 @@ export default function Sales() {
           
           if (cartItems.length > 0) {
             setCart(cartItems);
+            setCurrentSaleOrderId(orderId);
             setProcessedOrderIds(prev => new Set(prev).add(orderId));
             setLocation("/sales", { replace: true });
             const skippedCount = order.items.length - cartItems.length;
@@ -892,7 +900,11 @@ export default function Sales() {
         open={paymentDialogOpen}
         onOpenChange={setPaymentDialogOpen}
         cart={cart}
-        onComplete={clearCart}
+        onComplete={() => {
+          clearCart();
+          setCurrentSaleOrderId(null);
+        }}
+        saleOrderId={currentSaleOrderId}
       />
     </div>
   );
