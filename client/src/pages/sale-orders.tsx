@@ -25,7 +25,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { FileText, MoreVertical, Eye, Check, X, Trash2, Package } from "lucide-react";
+import { FileText, MoreVertical, Eye, Check, X, Trash2, Package, ArrowRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 import type { SaleOrderWithItems } from "@shared/schema";
@@ -77,6 +77,27 @@ export default function SaleOrders() {
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to delete order", variant: "destructive" });
+    },
+  });
+
+  const convertToInvoiceMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest("POST", `/api/sale-orders/${id}/convert-to-invoice`, {
+        paymentMode: "cash",
+        accountId: null,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/sale-orders"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
+      toast({ title: "Success", description: "Order moved to Sales and invoice created" });
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: "Error", 
+        description: error?.message || "Failed to convert order to invoice", 
+        variant: "destructive" 
+      });
     },
   });
 
@@ -177,6 +198,16 @@ export default function SaleOrders() {
                                 Cancel Order
                               </DropdownMenuItem>
                             </>
+                          )}
+                          {order.status !== "invoiced" && order.status !== "cancelled" && (
+                            <DropdownMenuItem
+                              onClick={() => convertToInvoiceMutation.mutate(order.id)}
+                              disabled={convertToInvoiceMutation.isPending}
+                              data-testid={`button-move-to-sales-${order.id}`}
+                            >
+                              <ArrowRight className="h-4 w-4 mr-2" />
+                              Move to Sales
+                            </DropdownMenuItem>
                           )}
                           {order.status !== "invoiced" && (
                             <DropdownMenuItem

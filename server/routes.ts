@@ -1153,6 +1153,26 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/sale-orders/:id/convert-to-invoice", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { paymentMode, accountId } = req.body;
+      
+      if (!paymentMode) {
+        return res.status(400).json({ error: "Payment mode is required" });
+      }
+      
+      const invoice = await storage.convertSaleOrderToInvoice(id, paymentMode, accountId || null);
+      res.status(201).json(invoice);
+    } catch (error: any) {
+      console.error("Sale order conversion error:", error);
+      if (error.message?.includes("not found") || error.message?.includes("already been") || error.message?.includes("Cannot convert")) {
+        return res.status(400).json({ error: error.message });
+      }
+      res.status(500).json({ error: "Failed to convert sale order to invoice" });
+    }
+  });
+
   // ============= PURCHASE ORDER ROUTES =============
   app.get("/api/purchase-orders", async (_req, res) => {
     try {

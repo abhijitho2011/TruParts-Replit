@@ -121,6 +121,7 @@ export interface IStorage {
   updateSaleOrderStatus(id: number, status: string): Promise<SaleOrder | undefined>;
   deleteSaleOrder(id: number): Promise<void>;
   getNextSaleOrderNumber(): Promise<string>;
+  convertSaleOrderToInvoice(id: number, paymentMode: string, accountId: number | null): Promise<Invoice>;
 
   // Purchase Order operations
   getPurchaseOrders(): Promise<PurchaseOrderWithItems[]>;
@@ -948,6 +949,70 @@ export class DatabaseStorage implements IStorage {
     
     const count = (result?.count || 0) + 1;
     return `SO-${String(count).padStart(5, '0')}`;
+  }
+
+  async convertSaleOrderToInvoice(id: number, paymentMode: string, accountId: number | null): Promise<Invoice> {
+    const saleOrder = await this.getSaleOrder(id);
+    if (!saleOrder) {
+      throw new Error("Sale order not found");
+    }
+    if (saleOrder.status === "invoiced") {
+      throw new Error("Sale order has already been converted to invoice");
+    }
+    if (saleOrder.status === "cancelled") {
+      throw new Error("Cannot convert cancelled sale order");
+    }
+
+    const today = new Date().toISOString().split("T")[0];
+    const year = new Date().getFullYear();
+    const month = new Date().getMonth() + 1;
+    const financialYear = month >= 4 ? `${year}-${(year + 1).toString().slice(-2)}` : `${year - 1}-${year.toString().slice(-2)}`;
+    
+    const invoiceNumber = await this.getNextInvoiceNumber(financialYear, "sale");
+    const isCashSale = !saleOrder.partyId;
+    
+    const invoiceData: InsertInvoice = {
+      transactionType: "sale",
+      invoiceNumber,
+      invoiceDate: today,
+      partyId: saleOrder.partyId,
+      partyName: saleOrder.partyName,
+      isCashSale,
+      subtotal: saleOrder.subtotal,
+      cgstAmount: saleOrder.cgstAmount,
+      sgstAmount: saleOrder.sgstAmount,
+      totalAmount: saleOrder.totalAmount,
+      discountMode: "cash",
+      discountValue: "0.00",
+      discountAmount: "0.00",
+      roundOffAmount: "0.00",
+      grandTotal: saleOrder.totalAmount,
+      receivedAmount: saleOrder.totalAmount,
+      balanceAmount: "0.00",
+      paymentMode,
+      accountId,
+      status: "paid",
+      financialYear,
+    };
+
+    const invoiceItems = saleOrder.items.map(item => ({
+      productId: item.productId,
+      skuCode: item.skuCode,
+      productName: item.productName,
+      quantity: item.quantity,
+      unitPrice: item.unitPrice,
+      gstPercent: item.gstPercent,
+      taxableAmount: item.taxableAmount,
+      cgstAmount: item.cgstAmount,
+      sgstAmount: item.sgstAmount,
+      totalAmount: item.totalAmount,
+    }));
+
+    const invoice = await this.createInvoice(invoiceData, invoiceItems);
+    
+    await this.updateSaleOrderStatus(id, "invoiced");
+    
+    return invoice;
   }
 
   // ============= PURCHASE ORDER OPERATIONS =============
