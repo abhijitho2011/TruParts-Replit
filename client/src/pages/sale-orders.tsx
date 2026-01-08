@@ -52,9 +52,12 @@ export default function SaleOrders() {
   const [selectedOrder, setSelectedOrder] = useState<SaleOrderWithItems | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
 
-  const { data: orders = [], isLoading } = useQuery<SaleOrderWithItems[]>({
+  const { data: allOrders = [], isLoading } = useQuery<SaleOrderWithItems[]>({
     queryKey: ["/api/sale-orders"],
   });
+
+  // Filter out invoiced orders from the main list
+  const orders = allOrders.filter(order => order.status !== "invoiced");
 
   const updateStatusMutation = useMutation({
     mutationFn: async ({ id, status }: { id: number; status: string }) => {
