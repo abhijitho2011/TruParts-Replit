@@ -1,6 +1,7 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useSearch, useLocation } from "wouter";
+import { Html5Qrcode } from "html5-qrcode";
 import {
   Search,
   ShoppingCart,
@@ -12,6 +13,8 @@ import {
   CreditCard,
   Banknote,
   ScanLine,
+  Camera,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,7 +59,9 @@ function ProductSearch({
 }) {
   const [search, setSearch] = useState("");
   const [scanDialogOpen, setScanDialogOpen] = useState(false);
+  const [isScanning, setIsScanning] = useState(false);
   const [scanCode, setScanCode] = useState("");
+  const scannerRef = useRef<Html5Qrcode | null>(null);
   const { toast } = useToast();
 
   const { data: products, isLoading } = useQuery<ProductWithRelations[]>({
@@ -70,11 +75,11 @@ function ProductSearch({
     enabled: search.length >= 2,
   });
 
-  const handleScanSubmit = async () => {
-    if (!scanCode.trim()) return;
+  const searchAndAddProduct = async (code: string) => {
+    if (!code.trim()) return;
     
     try {
-      const res = await fetch(`/api/products?search=${encodeURIComponent(scanCode.trim())}`, { 
+      const res = await fetch(`/api/products?search=${encodeURIComponent(code.trim())}`, { 
         credentials: "include" 
       });
       if (!res.ok) throw new Error("Failed to search product");
@@ -83,15 +88,14 @@ function ProductSearch({
       if (results.length === 0) {
         toast({
           title: "Product not found",
-          description: `No product found with code: ${scanCode}`,
+          description: `No product found with code: ${code}`,
           variant: "destructive",
         });
       } else if (results.length === 1) {
         if (results[0].stockQuantity > 0) {
           onAddToCart(results[0]);
           toast({ title: `Added ${results[0].name} to cart` });
-          setScanDialogOpen(false);
-          setScanCode("");
+          closeScanDialog();
         } else {
           toast({
             title: "Out of stock",
@@ -100,9 +104,8 @@ function ProductSearch({
           });
         }
       } else {
-        setSearch(scanCode);
-        setScanDialogOpen(false);
-        setScanCode("");
+        setSearch(code);
+        closeScanDialog();
         toast({ title: `Found ${results.length} products`, description: "Select from the list below" });
       }
     } catch (error) {
@@ -113,6 +116,57 @@ function ProductSearch({
       });
     }
   };
+
+  const startScanner = async () => {
+    try {
+      const scanner = new Html5Qrcode("qr-reader");
+      scannerRef.current = scanner;
+      
+      await scanner.start(
+        { facingMode: "environment" },
+        {
+          fps: 10,
+          qrbox: { width: 250, height: 250 },
+        },
+        async (decodedText) => {
+          await stopScanner();
+          searchAndAddProduct(decodedText);
+        },
+        () => {}
+      );
+      setIsScanning(true);
+    } catch (err) {
+      toast({
+        title: "Camera error",
+        description: "Could not access camera. Please check permissions or use manual entry.",
+        variant: "destructive",
+      });
+      setIsScanning(false);
+    }
+  };
+
+  const stopScanner = async () => {
+    if (scannerRef.current) {
+      try {
+        await scannerRef.current.stop();
+        scannerRef.current.clear();
+      } catch (e) {}
+      scannerRef.current = null;
+    }
+    setIsScanning(false);
+  };
+
+  const closeScanDialog = async () => {
+    await stopScanner();
+    setScanDialogOpen(false);
+    setScanCode("");
+  };
+
+  useEffect(() => {
+    return () => {
+      stopScanner();
+    };
+  }, []);
 
   return (
     <div className="space-y-4">
@@ -138,40 +192,71 @@ function ProductSearch({
         </Button>
       </div>
 
-      <Dialog open={scanDialogOpen} onOpenChange={setScanDialogOpen}>
-        <DialogContent className="max-w-sm">
+      <Dialog open={scanDialogOpen} onOpenChange={(open) => {
+        if (!open) closeScanDialog();
+        else setScanDialogOpen(true);
+      }}>
+        <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <ScanLine className="h-5 w-5" />
+              <Camera className="h-5 w-5" />
               Scan QR/Barcode
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Use a barcode scanner or manually enter the code below
-            </p>
-            <Input
-              placeholder="Enter or scan barcode/SKU..."
-              value={scanCode}
-              onChange={(e) => setScanCode(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  handleScanSubmit();
-                }
-              }}
-              autoFocus
-              className="h-12 text-lg font-mono"
-              data-testid="input-scan-code"
+            <div 
+              id="qr-reader" 
+              className="w-full bg-muted rounded-lg overflow-hidden"
+              style={{ minHeight: isScanning ? "300px" : "0px" }}
             />
+            
+            {!isScanning && (
+              <Button 
+                onClick={startScanner} 
+                className="w-full"
+                data-testid="button-start-camera"
+              >
+                <Camera className="h-4 w-4 mr-2" />
+                Start Camera Scanner
+              </Button>
+            )}
+            
+            {isScanning && (
+              <Button 
+                variant="outline" 
+                onClick={stopScanner} 
+                className="w-full"
+              >
+                <X className="h-4 w-4 mr-2" />
+                Stop Camera
+              </Button>
+            )}
+            
+            <Separator />
+            
+            <div>
+              <Label className="text-sm text-muted-foreground mb-2 block">
+                Or enter code manually:
+              </Label>
+              <div className="flex gap-2">
+                <Input
+                  placeholder="Enter barcode/SKU..."
+                  value={scanCode}
+                  onChange={(e) => setScanCode(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      searchAndAddProduct(scanCode);
+                    }
+                  }}
+                  className="flex-1 font-mono"
+                  data-testid="input-scan-code"
+                />
+                <Button onClick={() => searchAndAddProduct(scanCode)} data-testid="button-scan-submit">
+                  Search
+                </Button>
+              </div>
+            </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setScanDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleScanSubmit} data-testid="button-scan-submit">
-              Search
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
 
