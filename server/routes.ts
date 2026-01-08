@@ -340,58 +340,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/products/:id", async (req, res) => {
-    try {
-      const id = parseInt(req.params.id);
-      const product = await storage.getProduct(id);
-      if (!product) {
-        return res.status(404).json({ error: "Product not found" });
-      }
-      res.json(product);
-    } catch (error) {
-      res.status(500).json({ error: "Failed to fetch product" });
-    }
-  });
-
-  app.post("/api/products", async (req, res) => {
-    try {
-      const productSchema = insertProductSchema.extend({
-        skus: z.array(z.string()).min(1, "At least one SKU is required"),
-        openingStock: z.number().min(0).default(0),
-      });
-      const data = productSchema.parse(req.body);
-      const product = await storage.createProduct(data);
-      res.status(201).json(product);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        res.status(400).json({ error: error.errors });
-      } else {
-        res.status(500).json({ error: "Failed to create product" });
-      }
-    }
-  });
-
-  app.patch("/api/products/:id", async (req, res) => {
-    try {
-      const id = parseInt(req.params.id);
-      const data = insertProductSchema.partial().extend({
-        skus: z.array(z.string()).optional(),
-      }).parse(req.body);
-      const product = await storage.updateProduct(id, data);
-      if (!product) {
-        return res.status(404).json({ error: "Product not found" });
-      }
-      res.json(product);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        res.status(400).json({ error: error.errors });
-      } else {
-        res.status(500).json({ error: "Failed to update product" });
-      }
-    }
-  });
-
-  // Export inventory to Excel
+  // Export inventory to Excel - must be before :id route
   app.get("/api/products/export-excel", async (_req, res) => {
     try {
       const products = await storage.getProducts({});
@@ -424,7 +373,7 @@ export async function registerRoutes(
     }
   });
 
-  // Download sample inventory upload format
+  // Download sample inventory upload format - must be before :id route
   app.get("/api/products/sample-excel", async (_req, res) => {
     try {
       const makes = await storage.getMakes();
@@ -475,6 +424,57 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error creating sample Excel:", error);
       res.status(500).json({ error: "Failed to create sample Excel" });
+    }
+  });
+
+  app.get("/api/products/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const product = await storage.getProduct(id);
+      if (!product) {
+        return res.status(404).json({ error: "Product not found" });
+      }
+      res.json(product);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch product" });
+    }
+  });
+
+  app.post("/api/products", async (req, res) => {
+    try {
+      const productSchema = insertProductSchema.extend({
+        skus: z.array(z.string()).min(1, "At least one SKU is required"),
+        openingStock: z.number().min(0).default(0),
+      });
+      const data = productSchema.parse(req.body);
+      const product = await storage.createProduct(data);
+      res.status(201).json(product);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: error.errors });
+      } else {
+        res.status(500).json({ error: "Failed to create product" });
+      }
+    }
+  });
+
+  app.patch("/api/products/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const data = insertProductSchema.partial().extend({
+        skus: z.array(z.string()).optional(),
+      }).parse(req.body);
+      const product = await storage.updateProduct(id, data);
+      if (!product) {
+        return res.status(404).json({ error: "Product not found" });
+      }
+      res.json(product);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: error.errors });
+      } else {
+        res.status(500).json({ error: "Failed to update product" });
+      }
     }
   });
 
