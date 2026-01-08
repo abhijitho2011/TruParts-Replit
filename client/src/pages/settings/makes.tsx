@@ -15,6 +15,16 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -183,9 +193,30 @@ function MakeForm({
 export default function MakesSettings() {
   const [formOpen, setFormOpen] = useState(false);
   const [selectedMake, setSelectedMake] = useState<Make | undefined>();
+  const [deleteId, setDeleteId] = useState<number | null>(null);
+  const { toast } = useToast();
 
   const { data: makes, isLoading } = useQuery<Make[]>({
     queryKey: ["/api/makes"],
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest("DELETE", `/api/makes/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/makes"] });
+      toast({ title: "Make deleted successfully" });
+      setDeleteId(null);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to delete make",
+        description: error.message || "It may be in use by products.",
+        variant: "destructive",
+      });
+      setDeleteId(null);
+    },
   });
 
   const openEditForm = (make: Make) => {
@@ -281,6 +312,13 @@ export default function MakesSettings() {
                               <Edit className="h-4 w-4 mr-2" />
                               Edit
                             </DropdownMenuItem>
+                            <DropdownMenuItem 
+                              onClick={() => setDeleteId(make.id)}
+                              className="text-destructive focus:text-destructive"
+                            >
+                              <Trash2 className="h-4 w-4 mr-2" />
+                              Delete
+                            </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </td>
@@ -294,6 +332,27 @@ export default function MakesSettings() {
       </Card>
 
       <MakeForm open={formOpen} onOpenChange={setFormOpen} make={selectedMake} />
+
+      <AlertDialog open={deleteId !== null} onOpenChange={() => setDeleteId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Make</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this make? This action cannot be undone.
+              If this make is used by any products, the deletion will fail.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deleteId && deleteMutation.mutate(deleteId)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteMutation.isPending ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

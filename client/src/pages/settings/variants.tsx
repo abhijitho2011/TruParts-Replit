@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Edit, Car, MoreVertical } from "lucide-react";
+import { Plus, Edit, Car, MoreVertical, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,6 +14,16 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -257,9 +267,30 @@ function VariantForm({
 export default function VariantsSettings() {
   const [formOpen, setFormOpen] = useState(false);
   const [selectedVariant, setSelectedVariant] = useState<VariantWithModel | undefined>();
+  const [deleteId, setDeleteId] = useState<number | null>(null);
+  const { toast } = useToast();
 
   const { data: variants, isLoading } = useQuery<VariantWithModel[]>({
     queryKey: ["/api/variants/all"],
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest("DELETE", `/api/variants/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/variants"] });
+      toast({ title: "Variant deleted successfully" });
+      setDeleteId(null);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to delete variant",
+        description: error.message || "It may be in use by products.",
+        variant: "destructive",
+      });
+      setDeleteId(null);
+    },
   });
 
   const openEditForm = (variant: VariantWithModel) => {
@@ -366,6 +397,13 @@ export default function VariantsSettings() {
                               <Edit className="h-4 w-4 mr-2" />
                               Edit
                             </DropdownMenuItem>
+                            <DropdownMenuItem 
+                              onClick={() => setDeleteId(variant.id)}
+                              className="text-destructive focus:text-destructive"
+                            >
+                              <Trash2 className="h-4 w-4 mr-2" />
+                              Delete
+                            </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </td>
@@ -379,6 +417,27 @@ export default function VariantsSettings() {
       </Card>
 
       <VariantForm open={formOpen} onOpenChange={setFormOpen} variant={selectedVariant} />
+
+      <AlertDialog open={deleteId !== null} onOpenChange={() => setDeleteId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Variant</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this variant? This action cannot be undone.
+              If this variant is used by any products, the deletion will fail.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deleteId && deleteMutation.mutate(deleteId)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteMutation.isPending ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -15,7 +15,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { CreditCard, Truck, MessageSquare, Settings, Plus, CheckCircle2, AlertCircle } from "lucide-react";
+import { CreditCard, Truck, MessageSquare, Settings, Plus, CheckCircle2, AlertCircle, Trash2 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import type { PaymentProvider, ShippingProvider, WhatsappConfig } from "@shared/schema";
 
 export default function Integrations() {
@@ -24,6 +34,8 @@ export default function Integrations() {
   const [showAddShipping, setShowAddShipping] = useState(false);
   const [editingProvider, setEditingProvider] = useState<PaymentProvider | ShippingProvider | null>(null);
   const [providerType, setProviderType] = useState<"payment" | "shipping">("payment");
+  const [deletePaymentId, setDeletePaymentId] = useState<number | null>(null);
+  const [deleteShippingId, setDeleteShippingId] = useState<number | null>(null);
 
   const { data: paymentProviders } = useQuery<PaymentProvider[]>({
     queryKey: ["/api/payment-providers"],
@@ -78,6 +90,44 @@ export default function Integrations() {
       queryClient.invalidateQueries({ queryKey: ["/api/shipping-providers"] });
       toast({ title: "Shipping provider updated" });
       setEditingProvider(null);
+    },
+  });
+
+  const deletePaymentMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest("DELETE", `/api/payment-providers/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/payment-providers"] });
+      toast({ title: "Payment provider deleted" });
+      setDeletePaymentId(null);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to delete payment provider",
+        description: error.message,
+        variant: "destructive",
+      });
+      setDeletePaymentId(null);
+    },
+  });
+
+  const deleteShippingMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest("DELETE", `/api/shipping-providers/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/shipping-providers"] });
+      toast({ title: "Shipping provider deleted" });
+      setDeleteShippingId(null);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to delete shipping provider",
+        description: error.message,
+        variant: "destructive",
+      });
+      setDeleteShippingId(null);
     },
   });
 
@@ -179,18 +229,29 @@ export default function Integrations() {
                       data-testid={`switch-active-${provider.name}`}
                     />
                   </div>
-                  <Button
-                    variant="outline"
-                    className="w-full"
-                    onClick={() => {
-                      setEditingProvider(provider);
-                      setProviderType("payment");
-                    }}
-                    data-testid={`button-configure-${provider.name}`}
-                  >
-                    <Settings className="h-4 w-4 mr-2" />
-                    Configure
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      className="flex-1"
+                      onClick={() => {
+                        setEditingProvider(provider);
+                        setProviderType("payment");
+                      }}
+                      data-testid={`button-configure-${provider.name}`}
+                    >
+                      <Settings className="h-4 w-4 mr-2" />
+                      Configure
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      onClick={() => setDeletePaymentId(provider.id)}
+                      className="text-destructive hover:text-destructive"
+                      data-testid={`button-delete-${provider.name}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </CardContent>
               </Card>
             ))}
@@ -239,18 +300,29 @@ export default function Integrations() {
                       data-testid={`switch-active-${provider.name}`}
                     />
                   </div>
-                  <Button
-                    variant="outline"
-                    className="w-full"
-                    onClick={() => {
-                      setEditingProvider(provider);
-                      setProviderType("shipping");
-                    }}
-                    data-testid={`button-configure-${provider.name}`}
-                  >
-                    <Settings className="h-4 w-4 mr-2" />
-                    Configure
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      className="flex-1"
+                      onClick={() => {
+                        setEditingProvider(provider);
+                        setProviderType("shipping");
+                      }}
+                      data-testid={`button-configure-${provider.name}`}
+                    >
+                      <Settings className="h-4 w-4 mr-2" />
+                      Configure
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      onClick={() => setDeleteShippingId(provider.id)}
+                      className="text-destructive hover:text-destructive"
+                      data-testid={`button-delete-${provider.name}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </CardContent>
               </Card>
             ))}
@@ -424,6 +496,46 @@ export default function Integrations() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={deletePaymentId !== null} onOpenChange={() => setDeletePaymentId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Payment Provider</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this payment provider? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deletePaymentId && deletePaymentMutation.mutate(deletePaymentId)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deletePaymentMutation.isPending ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={deleteShippingId !== null} onOpenChange={() => setDeleteShippingId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Shipping Provider</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this shipping provider? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deleteShippingId && deleteShippingMutation.mutate(deleteShippingId)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteShippingMutation.isPending ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

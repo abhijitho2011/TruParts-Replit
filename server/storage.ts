@@ -54,34 +54,40 @@ export interface IStorage {
   getMake(id: number): Promise<Make | undefined>;
   createMake(data: InsertMake): Promise<Make>;
   updateMake(id: number, data: Partial<InsertMake>): Promise<Make | undefined>;
+  deleteMake(id: number): Promise<void>;
 
   getModels(makeId?: number): Promise<Model[]>;
   getModelsWithMake(): Promise<ModelWithMake[]>;
   getModel(id: number): Promise<Model | undefined>;
   createModel(data: InsertModel): Promise<Model>;
   updateModel(id: number, data: Partial<InsertModel>): Promise<Model | undefined>;
+  deleteModel(id: number): Promise<void>;
 
   getVariants(modelId?: number): Promise<Variant[]>;
   getVariantsWithModel(): Promise<VariantWithModel[]>;
   getVariant(id: number): Promise<Variant | undefined>;
   createVariant(data: InsertVariant): Promise<Variant>;
   updateVariant(id: number, data: Partial<InsertVariant>): Promise<Variant | undefined>;
+  deleteVariant(id: number): Promise<void>;
 
   getCategories(): Promise<Category[]>;
   getCategory(id: number): Promise<Category | undefined>;
   createCategory(data: InsertCategory): Promise<Category>;
   updateCategory(id: number, data: Partial<InsertCategory>): Promise<Category | undefined>;
+  deleteCategory(id: number): Promise<void>;
 
   getSubCategories(categoryId?: number): Promise<SubCategory[]>;
   getSubCategoriesWithCategory(): Promise<SubCategoryWithCategory[]>;
   getSubCategory(id: number): Promise<SubCategory | undefined>;
   createSubCategory(data: InsertSubCategory): Promise<SubCategory>;
   updateSubCategory(id: number, data: Partial<InsertSubCategory>): Promise<SubCategory | undefined>;
+  deleteSubCategory(id: number): Promise<void>;
 
   getBrands(): Promise<Brand[]>;
   getBrand(id: number): Promise<Brand | undefined>;
   createBrand(data: InsertBrand): Promise<Brand>;
   updateBrand(id: number, data: Partial<InsertBrand>): Promise<Brand | undefined>;
+  deleteBrand(id: number): Promise<void>;
 
   getProducts(filters?: { search?: string; makeId?: number; modelId?: number; variantId?: number; brandId?: number; categoryId?: number; subCategoryId?: number; stockStatus?: string }): Promise<ProductWithRelations[]>;
   getProduct(id: number): Promise<ProductWithRelations | undefined>;
@@ -156,12 +162,14 @@ export interface IStorage {
   getPaymentProvider(id: number): Promise<PaymentProvider | undefined>;
   createPaymentProvider(data: InsertPaymentProvider): Promise<PaymentProvider>;
   updatePaymentProvider(id: number, data: Partial<InsertPaymentProvider>): Promise<PaymentProvider | undefined>;
+  deletePaymentProvider(id: number): Promise<void>;
   getActivePaymentProvider(): Promise<PaymentProvider | undefined>;
 
   // Shipping Provider operations
   getShippingProviders(): Promise<ShippingProvider[]>;
   getShippingProvider(id: number): Promise<ShippingProvider | undefined>;
   createShippingProvider(data: InsertShippingProvider): Promise<ShippingProvider>;
+  deleteShippingProvider(id: number): Promise<void>;
   updateShippingProvider(id: number, data: Partial<InsertShippingProvider>): Promise<ShippingProvider | undefined>;
   getActiveShippingProvider(): Promise<ShippingProvider | undefined>;
 
@@ -218,6 +226,10 @@ export class DatabaseStorage implements IStorage {
     return make;
   }
 
+  async deleteMake(id: number): Promise<void> {
+    await db.delete(makes).where(eq(makes.id, id));
+  }
+
   async getModels(makeId?: number): Promise<Model[]> {
     if (makeId) {
       return db.select().from(models).where(eq(models.makeId, makeId)).orderBy(models.name);
@@ -246,6 +258,10 @@ export class DatabaseStorage implements IStorage {
   async updateModel(id: number, data: Partial<InsertModel>): Promise<Model | undefined> {
     const [model] = await db.update(models).set(data).where(eq(models.id, id)).returning();
     return model;
+  }
+
+  async deleteModel(id: number): Promise<void> {
+    await db.delete(models).where(eq(models.id, id));
   }
 
   async getVariants(modelId?: number): Promise<Variant[]> {
@@ -278,6 +294,10 @@ export class DatabaseStorage implements IStorage {
     return variant;
   }
 
+  async deleteVariant(id: number): Promise<void> {
+    await db.delete(variants).where(eq(variants.id, id));
+  }
+
   async getCategories(): Promise<Category[]> {
     return db.select().from(categories).orderBy(categories.name);
   }
@@ -295,6 +315,10 @@ export class DatabaseStorage implements IStorage {
   async updateCategory(id: number, data: Partial<InsertCategory>): Promise<Category | undefined> {
     const [category] = await db.update(categories).set(data).where(eq(categories.id, id)).returning();
     return category;
+  }
+
+  async deleteCategory(id: number): Promise<void> {
+    await db.delete(categories).where(eq(categories.id, id));
   }
 
   async getSubCategories(categoryId?: number): Promise<SubCategory[]> {
@@ -327,6 +351,10 @@ export class DatabaseStorage implements IStorage {
     return subCategory;
   }
 
+  async deleteSubCategory(id: number): Promise<void> {
+    await db.delete(subCategories).where(eq(subCategories.id, id));
+  }
+
   async getBrands(): Promise<Brand[]> {
     return db.select().from(brands).orderBy(brands.name);
   }
@@ -344,6 +372,10 @@ export class DatabaseStorage implements IStorage {
   async updateBrand(id: number, data: Partial<InsertBrand>): Promise<Brand | undefined> {
     const [brand] = await db.update(brands).set(data).where(eq(brands.id, id)).returning();
     return brand;
+  }
+
+  async deleteBrand(id: number): Promise<void> {
+    await db.delete(brands).where(eq(brands.id, id));
   }
 
   async getProducts(filters?: { search?: string; makeId?: number; modelId?: number; variantId?: number; brandId?: number; categoryId?: number; subCategoryId?: number; stockStatus?: string }): Promise<ProductWithRelations[]> {
@@ -1228,6 +1260,10 @@ export class DatabaseStorage implements IStorage {
     return provider;
   }
 
+  async deletePaymentProvider(id: number): Promise<void> {
+    await db.delete(paymentProviders).where(eq(paymentProviders.id, id));
+  }
+
   async getActivePaymentProvider(): Promise<PaymentProvider | undefined> {
     const [provider] = await db.select().from(paymentProviders).where(and(eq(paymentProviders.isActive, true), eq(paymentProviders.isConfigured, true)));
     return provider;
@@ -1251,6 +1287,10 @@ export class DatabaseStorage implements IStorage {
   async updateShippingProvider(id: number, data: Partial<InsertShippingProvider>): Promise<ShippingProvider | undefined> {
     const [provider] = await db.update(shippingProviders).set(data).where(eq(shippingProviders.id, id)).returning();
     return provider;
+  }
+
+  async deleteShippingProvider(id: number): Promise<void> {
+    await db.delete(shippingProviders).where(eq(shippingProviders.id, id));
   }
 
   async getActiveShippingProvider(): Promise<ShippingProvider | undefined> {

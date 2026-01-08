@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Edit, Layers, MoreVertical, ChevronRight } from "lucide-react";
+import { Plus, Edit, Layers, MoreVertical, ChevronRight, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,6 +14,16 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -378,6 +388,9 @@ export default function CategoriesSettings() {
   const [subCategoryFormOpen, setSubCategoryFormOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<Category | undefined>();
   const [selectedSubCategory, setSelectedSubCategory] = useState<SubCategoryWithCategory | undefined>();
+  const [deleteCategoryId, setDeleteCategoryId] = useState<number | null>(null);
+  const [deleteSubCategoryId, setDeleteSubCategoryId] = useState<number | null>(null);
+  const { toast } = useToast();
 
   const { data: categories, isLoading: categoriesLoading } = useQuery<Category[]>({
     queryKey: ["/api/categories"],
@@ -385,6 +398,44 @@ export default function CategoriesSettings() {
 
   const { data: subCategories, isLoading: subCategoriesLoading } = useQuery<SubCategoryWithCategory[]>({
     queryKey: ["/api/sub-categories/all"],
+  });
+
+  const deleteCategoryMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest("DELETE", `/api/categories/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/categories"] });
+      toast({ title: "Category deleted successfully" });
+      setDeleteCategoryId(null);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to delete category",
+        description: error.message || "It may be in use by products or sub-categories.",
+        variant: "destructive",
+      });
+      setDeleteCategoryId(null);
+    },
+  });
+
+  const deleteSubCategoryMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest("DELETE", `/api/sub-categories/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/sub-categories"] });
+      toast({ title: "Sub-category deleted successfully" });
+      setDeleteSubCategoryId(null);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to delete sub-category",
+        description: error.message || "It may be in use by products.",
+        variant: "destructive",
+      });
+      setDeleteSubCategoryId(null);
+    },
   });
 
   return (
@@ -480,6 +531,13 @@ export default function CategoriesSettings() {
                                 >
                                   <Edit className="h-4 w-4 mr-2" />
                                   Edit
+                                </DropdownMenuItem>
+                                <DropdownMenuItem 
+                                  onClick={() => setDeleteCategoryId(category.id)}
+                                  className="text-destructive focus:text-destructive"
+                                >
+                                  <Trash2 className="h-4 w-4 mr-2" />
+                                  Delete
                                 </DropdownMenuItem>
                               </DropdownMenuContent>
                             </DropdownMenu>
@@ -580,6 +638,13 @@ export default function CategoriesSettings() {
                                   <Edit className="h-4 w-4 mr-2" />
                                   Edit
                                 </DropdownMenuItem>
+                                <DropdownMenuItem 
+                                  onClick={() => setDeleteSubCategoryId(sub.id)}
+                                  className="text-destructive focus:text-destructive"
+                                >
+                                  <Trash2 className="h-4 w-4 mr-2" />
+                                  Delete
+                                </DropdownMenuItem>
                               </DropdownMenuContent>
                             </DropdownMenu>
                           </td>
@@ -605,6 +670,48 @@ export default function CategoriesSettings() {
         onOpenChange={setSubCategoryFormOpen}
         subCategory={selectedSubCategory}
       />
+
+      <AlertDialog open={deleteCategoryId !== null} onOpenChange={() => setDeleteCategoryId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Category</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this category? This action cannot be undone.
+              If this category is used by any products or sub-categories, the deletion will fail.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deleteCategoryId && deleteCategoryMutation.mutate(deleteCategoryId)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteCategoryMutation.isPending ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={deleteSubCategoryId !== null} onOpenChange={() => setDeleteSubCategoryId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Sub-Category</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this sub-category? This action cannot be undone.
+              If this sub-category is used by any products, the deletion will fail.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deleteSubCategoryId && deleteSubCategoryMutation.mutate(deleteSubCategoryId)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteSubCategoryMutation.isPending ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -108,6 +108,16 @@ export async function registerRoutes(
     }
   });
 
+  app.delete("/api/makes/:id", requirePermission('settings_makes', 'canDelete'), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteMake(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete make. It may be in use by products." });
+    }
+  });
+
   app.get("/api/models", requirePermission('settings_models', 'canView'), async (req, res) => {
     try {
       const makeId = req.query.makeId ? parseInt(req.query.makeId as string) : undefined;
@@ -156,6 +166,16 @@ export async function registerRoutes(
       } else {
         res.status(500).json({ error: "Failed to update model" });
       }
+    }
+  });
+
+  app.delete("/api/models/:id", requirePermission('settings_models', 'canDelete'), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteModel(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete model. It may be in use by products." });
     }
   });
 
@@ -210,6 +230,16 @@ export async function registerRoutes(
     }
   });
 
+  app.delete("/api/variants/:id", requirePermission('settings_variants', 'canDelete'), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteVariant(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete variant. It may be in use by products." });
+    }
+  });
+
   app.get("/api/categories", requirePermission('settings_categories', 'canView'), async (_req, res) => {
     try {
       const categories = await storage.getCategories();
@@ -248,6 +278,16 @@ export async function registerRoutes(
       } else {
         res.status(500).json({ error: "Failed to update category" });
       }
+    }
+  });
+
+  app.delete("/api/categories/:id", requirePermission('settings_categories', 'canDelete'), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteCategory(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete category. It may be in use by products or sub-categories." });
     }
   });
 
@@ -302,6 +342,16 @@ export async function registerRoutes(
     }
   });
 
+  app.delete("/api/sub-categories/:id", requirePermission('settings_categories', 'canDelete'), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteSubCategory(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete sub-category. It may be in use by products." });
+    }
+  });
+
   app.get("/api/brands", requirePermission('settings_brands', 'canView'), async (_req, res) => {
     try {
       const brands = await storage.getBrands();
@@ -340,6 +390,16 @@ export async function registerRoutes(
       } else {
         res.status(500).json({ error: "Failed to update brand" });
       }
+    }
+  });
+
+  app.delete("/api/brands/:id", requirePermission('settings_brands', 'canDelete'), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteBrand(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete brand. It may be in use by products." });
     }
   });
 
@@ -1481,6 +1541,16 @@ export async function registerRoutes(
     }
   });
 
+  app.delete("/api/payment-providers/:id", requirePermission('integrations', 'canDelete'), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deletePaymentProvider(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete payment provider" });
+    }
+  });
+
   // ============= SHIPPING PROVIDERS API =============
   app.get("/api/shipping-providers", requirePermission('integrations', 'canView'), async (req, res) => {
     try {
@@ -1510,6 +1580,16 @@ export async function registerRoutes(
       res.json(provider);
     } catch (error) {
       res.status(500).json({ error: "Failed to update shipping provider" });
+    }
+  });
+
+  app.delete("/api/shipping-providers/:id", requirePermission('integrations', 'canDelete'), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteShippingProvider(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete shipping provider" });
     }
   });
 
