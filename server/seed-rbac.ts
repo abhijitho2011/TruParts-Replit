@@ -101,14 +101,14 @@ async function seedRBAC() {
   // Create default admin user
   const passwordHash = await bcrypt.hash("admin123", 10);
   await db.insert(users).values({
-    username: "admin",
+    username: "admin@truparts.in",
     passwordHash,
     fullName: "System Administrator",
     email: "admin@truparts.in",
     roleId: adminRole.id,
     isActive: true,
   });
-  console.log("Created default admin user (username: admin, password: admin123)");
+  console.log("Created default admin user (login: admin@truparts.in, password: admin123)");
 
   console.log("RBAC seeding complete!");
 }

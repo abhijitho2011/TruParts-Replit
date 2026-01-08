@@ -58,7 +58,7 @@ The schema follows hierarchical patterns:
 - **Protected Routes**: All `/api/*` business routes require auth + specific permissions
 - **Public Routes**: `/api/auth/*` (login/session), `/public/*` (catalogue sharing) remain unprotected
 - **Default Roles**: Admin (full access), Manager, Counter Sales, Marketing (isSystemRole=true cannot be deleted)
-- **Default Admin**: username: `admin`, password: `admin123` (should be changed in production)
+- **Default Admin**: login: `admin@truparts.in`, password: `admin123` (should be changed in production)
 - **Session**: httpOnly cookies with 24-hour expiry, secure flag in production
 
 ### Project Structure
