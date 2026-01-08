@@ -1,8 +1,9 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { z } from "zod";
 import * as XLSX from "xlsx";
+import bcrypt from "bcrypt";
 import {
   insertMakeSchema,
   insertModelSchema,
@@ -16,8 +17,35 @@ import {
   insertInvoiceSchema,
   insertInvoiceItemSchema,
   insertPaymentSchema,
+  insertRoleSchema,
+  insertUserSchema,
+  PERMISSION_MODULES,
+  type PermissionModule,
+  type UserSession,
 } from "@shared/schema";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
+
+// Auth middleware
+function requireAuth(req: Request, res: Response, next: NextFunction) {
+  if (!req.session.user) {
+    return res.status(401).json({ error: "Not authenticated" });
+  }
+  next();
+}
+
+// Permission check middleware factory
+function requirePermission(module: PermissionModule, action: 'canView' | 'canCreate' | 'canEdit' | 'canDelete') {
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (!req.session.user) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+    const perm = req.session.user.permissions[module];
+    if (!perm || !perm[action]) {
+      return res.status(403).json({ error: "Permission denied" });
+    }
+    next();
+  };
+}
 
 function getCurrentFinancialYear(): string {
   const now = new Date();
@@ -1576,6 +1604,215 @@ export async function registerRoutes(
       console.error("WhatsApp webhook error:", error);
       res.sendStatus(500);
     }
+  });
+
+  // ============= AUTHENTICATION API =============
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const { username, password } = req.body;
+      if (!username || !password) {
+        return res.status(400).json({ error: "Username and password required" });
+      }
+
+      const user = await storage.getUserByUsername(username);
+      if (!user || !user.isActive) {
+        return res.status(401).json({ error: "Invalid credentials" });
+      }
+
+      const isValid = await bcrypt.compare(password, user.passwordHash);
+      if (!isValid) {
+        return res.status(401).json({ error: "Invalid credentials" });
+      }
+
+      const session = await storage.getUserSession(user.id);
+      if (!session) {
+        return res.status(500).json({ error: "Failed to load user session" });
+      }
+
+      await storage.updateUserLastLogin(user.id);
+      req.session.userId = user.id;
+      req.session.user = session;
+
+      res.json({ user: session });
+    } catch (error) {
+      console.error("Login error:", error);
+      res.status(500).json({ error: "Login failed" });
+    }
+  });
+
+  app.post("/api/auth/logout", (req, res) => {
+    req.session.destroy((err) => {
+      if (err) {
+        return res.status(500).json({ error: "Logout failed" });
+      }
+      res.json({ success: true });
+    });
+  });
+
+  app.get("/api/auth/session", async (req, res) => {
+    if (!req.session.userId) {
+      return res.json({ user: null });
+    }
+
+    const session = await storage.getUserSession(req.session.userId);
+    if (!session) {
+      return res.json({ user: null });
+    }
+
+    req.session.user = session;
+    res.json({ user: session });
+  });
+
+  // ============= ADMIN: ROLES API =============
+  app.get("/api/admin/roles", requirePermission('admin_roles', 'canView'), async (_req, res) => {
+    try {
+      const roles = await storage.getRoles();
+      res.json(roles);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch roles" });
+    }
+  });
+
+  app.get("/api/admin/roles/:id", requirePermission('admin_roles', 'canView'), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const role = await storage.getRole(id);
+      if (!role) {
+        return res.status(404).json({ error: "Role not found" });
+      }
+      res.json(role);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch role" });
+    }
+  });
+
+  app.post("/api/admin/roles", requirePermission('admin_roles', 'canCreate'), async (req, res) => {
+    try {
+      const { permissions, ...roleData } = req.body;
+      const data = insertRoleSchema.parse(roleData);
+      const role = await storage.createRole(data, permissions || []);
+      res.status(201).json(role);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: error.errors });
+      } else {
+        res.status(500).json({ error: "Failed to create role" });
+      }
+    }
+  });
+
+  app.patch("/api/admin/roles/:id", requirePermission('admin_roles', 'canEdit'), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { permissions, ...roleData } = req.body;
+      const role = await storage.updateRole(id, roleData, permissions);
+      if (!role) {
+        return res.status(404).json({ error: "Role not found" });
+      }
+      res.json(role);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update role" });
+    }
+  });
+
+  app.delete("/api/admin/roles/:id", requirePermission('admin_roles', 'canDelete'), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const role = await storage.getRole(id);
+      if (!role) {
+        return res.status(404).json({ error: "Role not found" });
+      }
+      if (role.isSystemRole) {
+        return res.status(400).json({ error: "Cannot delete system role" });
+      }
+      await storage.deleteRole(id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete role" });
+    }
+  });
+
+  // ============= ADMIN: USERS API =============
+  app.get("/api/admin/users", requirePermission('admin_users', 'canView'), async (_req, res) => {
+    try {
+      const users = await storage.getUsers();
+      res.json(users);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch users" });
+    }
+  });
+
+  app.get("/api/admin/users/:id", requirePermission('admin_users', 'canView'), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const user = await storage.getUser(id);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      res.json(user);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch user" });
+    }
+  });
+
+  app.post("/api/admin/users", requirePermission('admin_users', 'canCreate'), async (req, res) => {
+    try {
+      const { password, ...userData } = req.body;
+      if (!password) {
+        return res.status(400).json({ error: "Password required" });
+      }
+
+      const passwordHash = await bcrypt.hash(password, 10);
+      const data = insertUserSchema.parse({ ...userData, passwordHash });
+      const user = await storage.createUser(data);
+
+      const { passwordHash: _, ...userWithoutPassword } = user;
+      res.status(201).json(userWithoutPassword);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: error.errors });
+      } else {
+        console.error("Error creating user:", error);
+        res.status(500).json({ error: "Failed to create user" });
+      }
+    }
+  });
+
+  app.patch("/api/admin/users/:id", requirePermission('admin_users', 'canEdit'), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { password, ...userData } = req.body;
+
+      let updateData: any = { ...userData };
+      if (password) {
+        updateData.passwordHash = await bcrypt.hash(password, 10);
+      }
+
+      const user = await storage.updateUser(id, updateData);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const { passwordHash: _, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update user" });
+    }
+  });
+
+  app.delete("/api/admin/users/:id", requirePermission('admin_users', 'canDelete'), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteUser(id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete user" });
+    }
+  });
+
+  // ============= PERMISSION MODULES LIST =============
+  app.get("/api/admin/permission-modules", requireAuth, (_req, res) => {
+    res.json(PERMISSION_MODULES);
   });
 
   return httpServer;
