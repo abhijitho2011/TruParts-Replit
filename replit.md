@@ -50,6 +50,16 @@ The schema follows hierarchical patterns:
 2. **Tax-Inclusive Pricing**: All prices stored as tax-inclusive, GST calculated backward per Indian standards
 3. **Storage Abstraction**: Database operations go through `server/storage.ts` interface for testability
 4. **Server-Side Calculations**: All accounting calculations performed server-side for accuracy
+5. **Role-Based Access Control**: All API routes protected with `requirePermission` middleware
+
+### Security Architecture
+- **Authentication**: Session-based auth with express-session, bcrypt password hashing
+- **Authorization**: RBAC with permission matrix (23 modules × 4 actions: canView, canCreate, canEdit, canDelete)
+- **Protected Routes**: All `/api/*` business routes require auth + specific permissions
+- **Public Routes**: `/api/auth/*` (login/session), `/public/*` (catalogue sharing) remain unprotected
+- **Default Roles**: Admin (full access), Manager, Counter Sales, Marketing (isSystemRole=true cannot be deleted)
+- **Default Admin**: username: `admin`, password: `admin123` (should be changed in production)
+- **Session**: httpOnly cookies with 24-hour expiry, secure flag in production
 
 ### Project Structure
 ```

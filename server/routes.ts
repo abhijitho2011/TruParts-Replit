@@ -66,7 +66,7 @@ export async function registerRoutes(
 
   registerObjectStorageRoutes(app);
 
-  app.get("/api/makes", async (_req, res) => {
+  app.get("/api/makes", requirePermission('settings_makes', 'canView'), async (_req, res) => {
     try {
       const makes = await storage.getMakes();
       res.json(makes);
@@ -75,7 +75,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/makes", async (req, res) => {
+  app.post("/api/makes", requirePermission('settings_makes', 'canCreate'), async (req, res) => {
     try {
       const data = insertMakeSchema.parse(req.body);
       const make = await storage.createMake(data);
@@ -90,7 +90,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/makes/:id", async (req, res) => {
+  app.patch("/api/makes/:id", requirePermission('settings_makes', 'canEdit'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const data = insertMakeSchema.partial().parse(req.body);
@@ -108,7 +108,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/models", async (req, res) => {
+  app.get("/api/models", requirePermission('settings_models', 'canView'), async (req, res) => {
     try {
       const makeId = req.query.makeId ? parseInt(req.query.makeId as string) : undefined;
       const models = await storage.getModels(makeId);
@@ -118,7 +118,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/models/all", async (_req, res) => {
+  app.get("/api/models/all", requirePermission('settings_models', 'canView'), async (_req, res) => {
     try {
       const models = await storage.getModelsWithMake();
       res.json(models);
@@ -127,7 +127,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/models", async (req, res) => {
+  app.post("/api/models", requirePermission('settings_models', 'canCreate'), async (req, res) => {
     try {
       const data = insertModelSchema.parse(req.body);
       const model = await storage.createModel(data);
@@ -141,7 +141,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/models/:id", async (req, res) => {
+  app.patch("/api/models/:id", requirePermission('settings_models', 'canEdit'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const data = insertModelSchema.partial().parse(req.body);
@@ -159,7 +159,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/variants", async (req, res) => {
+  app.get("/api/variants", requirePermission('settings_variants', 'canView'), async (req, res) => {
     try {
       const modelId = req.query.modelId ? parseInt(req.query.modelId as string) : undefined;
       const variants = await storage.getVariants(modelId);
@@ -169,7 +169,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/variants/all", async (_req, res) => {
+  app.get("/api/variants/all", requirePermission('settings_variants', 'canView'), async (_req, res) => {
     try {
       const variants = await storage.getVariantsWithModel();
       res.json(variants);
@@ -178,7 +178,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/variants", async (req, res) => {
+  app.post("/api/variants", requirePermission('settings_variants', 'canCreate'), async (req, res) => {
     try {
       const data = insertVariantSchema.parse(req.body);
       const variant = await storage.createVariant(data);
@@ -192,7 +192,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/variants/:id", async (req, res) => {
+  app.patch("/api/variants/:id", requirePermission('settings_variants', 'canEdit'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const data = insertVariantSchema.partial().parse(req.body);
@@ -210,7 +210,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/categories", async (_req, res) => {
+  app.get("/api/categories", requirePermission('settings_categories', 'canView'), async (_req, res) => {
     try {
       const categories = await storage.getCategories();
       res.json(categories);
@@ -219,7 +219,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/categories", async (req, res) => {
+  app.post("/api/categories", requirePermission('settings_categories', 'canCreate'), async (req, res) => {
     try {
       const data = insertCategorySchema.parse(req.body);
       const category = await storage.createCategory(data);
@@ -233,7 +233,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/categories/:id", async (req, res) => {
+  app.patch("/api/categories/:id", requirePermission('settings_categories', 'canEdit'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const data = insertCategorySchema.partial().parse(req.body);
@@ -251,7 +251,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/sub-categories", async (req, res) => {
+  app.get("/api/sub-categories", requirePermission('settings_categories', 'canView'), async (req, res) => {
     try {
       const categoryId = req.query.categoryId ? parseInt(req.query.categoryId as string) : undefined;
       const subCategories = await storage.getSubCategories(categoryId);
@@ -261,7 +261,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/sub-categories/all", async (_req, res) => {
+  app.get("/api/sub-categories/all", requirePermission('settings_categories', 'canView'), async (_req, res) => {
     try {
       const subCategories = await storage.getSubCategoriesWithCategory();
       res.json(subCategories);
@@ -270,7 +270,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/sub-categories", async (req, res) => {
+  app.post("/api/sub-categories", requirePermission('settings_categories', 'canCreate'), async (req, res) => {
     try {
       const data = insertSubCategorySchema.parse(req.body);
       const subCategory = await storage.createSubCategory(data);
@@ -284,7 +284,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/sub-categories/:id", async (req, res) => {
+  app.patch("/api/sub-categories/:id", requirePermission('settings_categories', 'canEdit'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const data = insertSubCategorySchema.partial().parse(req.body);
@@ -302,7 +302,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/brands", async (_req, res) => {
+  app.get("/api/brands", requirePermission('settings_brands', 'canView'), async (_req, res) => {
     try {
       const brands = await storage.getBrands();
       res.json(brands);
@@ -311,7 +311,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/brands", async (req, res) => {
+  app.post("/api/brands", requirePermission('settings_brands', 'canCreate'), async (req, res) => {
     try {
       const data = insertBrandSchema.parse(req.body);
       const brand = await storage.createBrand(data);
@@ -325,7 +325,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/brands/:id", async (req, res) => {
+  app.patch("/api/brands/:id", requirePermission('settings_brands', 'canEdit'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const data = insertBrandSchema.partial().parse(req.body);
@@ -343,7 +343,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/products", async (req, res) => {
+  app.get("/api/products", requirePermission('inventory', 'canView'), async (req, res) => {
     try {
       const filters = {
         search: req.query.search as string | undefined,
@@ -359,7 +359,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/products/low-stock", async (_req, res) => {
+  app.get("/api/products/low-stock", requirePermission('inventory', 'canView'), async (_req, res) => {
     try {
       const products = await storage.getLowStockProducts();
       res.json(products);
@@ -369,7 +369,7 @@ export async function registerRoutes(
   });
 
   // Export inventory to Excel - must be before :id route
-  app.get("/api/products/export-excel", async (_req, res) => {
+  app.get("/api/products/export-excel", requirePermission('inventory', 'canView'), async (_req, res) => {
     try {
       const products = await storage.getProducts({});
       const data = products.map(p => ({
@@ -406,7 +406,7 @@ export async function registerRoutes(
   });
 
   // Download sample inventory upload format - must be before :id route
-  app.get("/api/products/sample-excel", async (_req, res) => {
+  app.get("/api/products/sample-excel", requirePermission('inventory', 'canView'), async (_req, res) => {
     try {
       const makes = await storage.getMakes();
       const models = await storage.getModels();
@@ -463,7 +463,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/products/:id", async (req, res) => {
+  app.get("/api/products/:id", requirePermission('inventory', 'canView'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const product = await storage.getProduct(id);
@@ -476,7 +476,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/products", async (req, res) => {
+  app.post("/api/products", requirePermission('inventory', 'canCreate'), async (req, res) => {
     try {
       const productSchema = insertProductSchema.extend({
         skus: z.array(z.string()).min(1, "At least one SKU is required"),
@@ -494,7 +494,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/products/:id", async (req, res) => {
+  app.patch("/api/products/:id", requirePermission('inventory', 'canEdit'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const data = insertProductSchema.partial().extend({
@@ -537,7 +537,7 @@ export async function registerRoutes(
     "Storage Rack": z.string().optional().transform(v => v?.trim() || null),
   });
 
-  app.post("/api/products/import-excel", async (req, res) => {
+  app.post("/api/products/import-excel", requirePermission('inventory', 'canCreate'), async (req, res) => {
     try {
       const { data } = req.body;
       if (!Array.isArray(data)) {
@@ -651,7 +651,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/parties", async (req, res) => {
+  app.get("/api/parties", requirePermission('parties', 'canView'), async (req, res) => {
     try {
       const search = req.query.search as string | undefined;
       const partyType = req.query.partyType as string | undefined;
@@ -662,7 +662,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/parties/:id", async (req, res) => {
+  app.get("/api/parties/:id", requirePermission('parties', 'canView'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const party = await storage.getParty(id);
@@ -675,7 +675,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/parties", async (req, res) => {
+  app.post("/api/parties", requirePermission('parties', 'canCreate'), async (req, res) => {
     try {
       const data = insertPartySchema.parse(req.body);
       const party = await storage.createParty(data);
@@ -689,7 +689,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/parties/:id", async (req, res) => {
+  app.patch("/api/parties/:id", requirePermission('parties', 'canEdit'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const data = insertPartySchema.partial().parse(req.body);
@@ -708,7 +708,7 @@ export async function registerRoutes(
   });
 
   // Export parties to Excel
-  app.get("/api/parties/export-excel", async (_req, res) => {
+  app.get("/api/parties/export-excel", requirePermission('parties', 'canView'), async (_req, res) => {
     try {
       const parties = await storage.getParties();
       const data = parties.map(p => ({
@@ -737,7 +737,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/accounts", async (_req, res) => {
+  app.get("/api/accounts", requirePermission('settings_accounts', 'canView'), async (_req, res) => {
     try {
       const accounts = await storage.getAccounts();
       res.json(accounts);
@@ -746,7 +746,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/accounts", async (req, res) => {
+  app.post("/api/accounts", requirePermission('settings_accounts', 'canCreate'), async (req, res) => {
     try {
       const data = insertAccountSchema.parse(req.body);
       const account = await storage.createAccount(data);
@@ -760,7 +760,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/accounts/:id", async (req, res) => {
+  app.patch("/api/accounts/:id", requirePermission('settings_accounts', 'canEdit'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const data = insertAccountSchema.partial().parse(req.body);
@@ -778,7 +778,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/invoices", async (req, res) => {
+  app.get("/api/invoices", requirePermission('invoices', 'canView'), async (req, res) => {
     try {
       const filters = {
         partyId: req.query.partyId ? parseInt(req.query.partyId as string) : undefined,
@@ -792,7 +792,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/invoices/recent", async (_req, res) => {
+  app.get("/api/invoices/recent", requirePermission('invoices', 'canView'), async (_req, res) => {
     try {
       const invoices = await storage.getRecentInvoices(10);
       res.json(invoices);
@@ -801,7 +801,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/invoices/:id", async (req, res) => {
+  app.get("/api/invoices/:id", requirePermission('invoices', 'canView'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const invoice = await storage.getInvoice(id);
@@ -814,7 +814,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/invoices", async (req, res) => {
+  app.post("/api/invoices", requirePermission('invoices', 'canCreate'), async (req, res) => {
     try {
       const invoiceItemSchema = z.object({
         productId: z.number(),
@@ -870,7 +870,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/payments", async (req, res) => {
+  app.get("/api/payments", requirePermission('payments', 'canView'), async (req, res) => {
     try {
       const partyId = req.query.partyId ? parseInt(req.query.partyId as string) : undefined;
       const accountId = req.query.accountId ? parseInt(req.query.accountId as string) : undefined;
@@ -881,7 +881,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/payments", async (req, res) => {
+  app.post("/api/payments", requirePermission('payments', 'canCreate'), async (req, res) => {
     try {
       const data = insertPaymentSchema.parse(req.body);
       const payment = await storage.createPayment(data);
@@ -895,7 +895,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/payments/standalone", async (req, res) => {
+  app.post("/api/payments/standalone", requirePermission('payments', 'canCreate'), async (req, res) => {
     try {
       const schema = z.object({
         partyId: z.number(),
@@ -920,7 +920,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/invoices/:id", async (req, res) => {
+  app.delete("/api/invoices/:id", requirePermission('invoices', 'canDelete'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       await storage.deleteInvoice(id);
@@ -931,7 +931,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/invoices/:id", async (req, res) => {
+  app.patch("/api/invoices/:id", requirePermission('invoices', 'canEdit'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const invoice = await storage.updateInvoice(id, req.body);
@@ -945,7 +945,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/payments/:id", async (req, res) => {
+  app.delete("/api/payments/:id", requirePermission('payments', 'canDelete'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       await storage.deletePayment(id);
@@ -956,7 +956,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/dashboard/stats", async (_req, res) => {
+  app.get("/api/dashboard/stats", requirePermission('dashboard', 'canView'), async (_req, res) => {
     try {
       const stats = await storage.getDashboardStats();
       res.json(stats);
@@ -968,7 +968,7 @@ export async function registerRoutes(
   // ============= PUBLIC CATALOGUE API =============
   // Public endpoint for sharing product catalogue with clients and external apps
   // Excludes sensitive purchase price information
-  app.get("/api/catalogue/products", async (req, res) => {
+  app.get("/api/catalogue/products", requirePermission('catalogue', 'canView'), async (req, res) => {
     try {
       const { search, makeId, modelId, variantId, brandId, categoryId, subCategoryId, inStock } = req.query;
       
@@ -1016,7 +1016,7 @@ export async function registerRoutes(
   });
 
   // Get single product for catalogue (public, no purchase price)
-  app.get("/api/catalogue/products/:id", async (req, res) => {
+  app.get("/api/catalogue/products/:id", requirePermission('catalogue', 'canView'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const p = await storage.getProduct(id);
@@ -1051,7 +1051,7 @@ export async function registerRoutes(
   });
 
   // ============= CART ROUTES =============
-  app.get("/api/cart", async (_req, res) => {
+  app.get("/api/cart", requirePermission('cart', 'canView'), async (_req, res) => {
     try {
       const items = await storage.getCartItems();
       res.json(items);
@@ -1061,7 +1061,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/cart", async (req, res) => {
+  app.post("/api/cart", requirePermission('cart', 'canCreate'), async (req, res) => {
     try {
       const { productId, quantity, skuCode } = req.body;
       if (!productId || !quantity) {
@@ -1075,7 +1075,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/cart/:id", async (req, res) => {
+  app.patch("/api/cart/:id", requirePermission('cart', 'canEdit'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const { quantity } = req.body;
@@ -1093,7 +1093,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/cart/:id", async (req, res) => {
+  app.delete("/api/cart/:id", requirePermission('cart', 'canDelete'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       await storage.removeFromCart(id);
@@ -1104,7 +1104,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/cart", async (_req, res) => {
+  app.delete("/api/cart", requirePermission('cart', 'canDelete'), async (_req, res) => {
     try {
       await storage.clearCart();
       res.status(204).send();
@@ -1115,7 +1115,7 @@ export async function registerRoutes(
   });
 
   // ============= SALE ORDER ROUTES =============
-  app.get("/api/sale-orders", async (_req, res) => {
+  app.get("/api/sale-orders", requirePermission('sale_orders', 'canView'), async (_req, res) => {
     try {
       const orders = await storage.getSaleOrders();
       res.json(orders);
@@ -1125,7 +1125,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/sale-orders/next-number", async (_req, res) => {
+  app.get("/api/sale-orders/next-number", requirePermission('sale_orders', 'canView'), async (_req, res) => {
     try {
       const number = await storage.getNextSaleOrderNumber();
       res.json({ orderNumber: number });
@@ -1134,7 +1134,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/sale-orders/:id", async (req, res) => {
+  app.get("/api/sale-orders/:id", requirePermission('sale_orders', 'canView'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const order = await storage.getSaleOrder(id);
@@ -1148,7 +1148,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/sale-orders", async (req, res) => {
+  app.post("/api/sale-orders", requirePermission('sale_orders', 'canCreate'), async (req, res) => {
     try {
       const { order, items } = req.body;
       if (!order || !items || !Array.isArray(items) || items.length === 0) {
@@ -1171,7 +1171,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/sale-orders/:id/status", async (req, res) => {
+  app.patch("/api/sale-orders/:id/status", requirePermission('sale_orders', 'canEdit'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const { status } = req.body;
@@ -1189,7 +1189,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/sale-orders/:id", async (req, res) => {
+  app.delete("/api/sale-orders/:id", requirePermission('sale_orders', 'canDelete'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       await storage.deleteSaleOrder(id);
@@ -1200,7 +1200,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/sale-orders/:id/convert-to-invoice", async (req, res) => {
+  app.post("/api/sale-orders/:id/convert-to-invoice", requirePermission('sale_orders', 'canEdit'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const { paymentMode, accountId } = req.body;
@@ -1221,7 +1221,7 @@ export async function registerRoutes(
   });
 
   // ============= PURCHASE ORDER ROUTES =============
-  app.get("/api/purchase-orders", async (_req, res) => {
+  app.get("/api/purchase-orders", requirePermission('purchase_orders', 'canView'), async (_req, res) => {
     try {
       const orders = await storage.getPurchaseOrders();
       res.json(orders);
@@ -1231,7 +1231,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/purchase-orders/next-number", async (_req, res) => {
+  app.get("/api/purchase-orders/next-number", requirePermission('purchase_orders', 'canView'), async (_req, res) => {
     try {
       const number = await storage.getNextPurchaseOrderNumber();
       res.json({ orderNumber: number });
@@ -1240,7 +1240,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/purchase-orders/:id", async (req, res) => {
+  app.get("/api/purchase-orders/:id", requirePermission('purchase_orders', 'canView'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const order = await storage.getPurchaseOrder(id);
@@ -1254,7 +1254,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/purchase-orders", async (req, res) => {
+  app.post("/api/purchase-orders", requirePermission('purchase_orders', 'canCreate'), async (req, res) => {
     try {
       const { order, items } = req.body;
       if (!order || !items || !Array.isArray(items) || items.length === 0) {
@@ -1273,7 +1273,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/purchase-orders/:id/status", async (req, res) => {
+  app.patch("/api/purchase-orders/:id/status", requirePermission('purchase_orders', 'canEdit'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const { status } = req.body;
@@ -1291,7 +1291,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/purchase-orders/:id", async (req, res) => {
+  app.delete("/api/purchase-orders/:id", requirePermission('purchase_orders', 'canDelete'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       await storage.deletePurchaseOrder(id);
@@ -1361,7 +1361,7 @@ export async function registerRoutes(
   });
 
   // ============= ONLINE ORDERS API =============
-  app.get("/api/online-orders", async (req, res) => {
+  app.get("/api/online-orders", requirePermission('online_orders', 'canView'), async (req, res) => {
     try {
       const orders = await storage.getOnlineOrders();
       res.json(orders);
@@ -1371,7 +1371,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/online-orders/:id", async (req, res) => {
+  app.get("/api/online-orders/:id", requirePermission('online_orders', 'canView'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const order = await storage.getOnlineOrder(id);
@@ -1400,7 +1400,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/online-orders/:id/status", async (req, res) => {
+  app.patch("/api/online-orders/:id/status", requirePermission('online_orders', 'canEdit'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const { status } = req.body;
@@ -1415,7 +1415,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/online-orders/:id/payment", async (req, res) => {
+  app.patch("/api/online-orders/:id/payment", requirePermission('online_orders', 'canEdit'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const { paymentStatus, transactionId } = req.body;
@@ -1430,7 +1430,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/online-orders/:id/shipping", async (req, res) => {
+  app.patch("/api/online-orders/:id/shipping", requirePermission('online_orders', 'canEdit'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const { trackingNumber, shippingLabel } = req.body;
@@ -1446,7 +1446,7 @@ export async function registerRoutes(
   });
 
   // ============= PAYMENT PROVIDERS API =============
-  app.get("/api/payment-providers", async (req, res) => {
+  app.get("/api/payment-providers", requirePermission('integrations', 'canView'), async (req, res) => {
     try {
       const providers = await storage.getPaymentProviders();
       res.json(providers);
@@ -1455,7 +1455,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/payment-providers", async (req, res) => {
+  app.post("/api/payment-providers", requirePermission('integrations', 'canCreate'), async (req, res) => {
     try {
       const provider = await storage.createPaymentProvider(req.body);
       res.status(201).json(provider);
@@ -1464,7 +1464,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/payment-providers/:id", async (req, res) => {
+  app.patch("/api/payment-providers/:id", requirePermission('integrations', 'canEdit'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const provider = await storage.updatePaymentProvider(id, req.body);
@@ -1478,7 +1478,7 @@ export async function registerRoutes(
   });
 
   // ============= SHIPPING PROVIDERS API =============
-  app.get("/api/shipping-providers", async (req, res) => {
+  app.get("/api/shipping-providers", requirePermission('integrations', 'canView'), async (req, res) => {
     try {
       const providers = await storage.getShippingProviders();
       res.json(providers);
@@ -1487,7 +1487,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/shipping-providers", async (req, res) => {
+  app.post("/api/shipping-providers", requirePermission('integrations', 'canCreate'), async (req, res) => {
     try {
       const provider = await storage.createShippingProvider(req.body);
       res.status(201).json(provider);
@@ -1496,7 +1496,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/shipping-providers/:id", async (req, res) => {
+  app.patch("/api/shipping-providers/:id", requirePermission('integrations', 'canEdit'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const provider = await storage.updateShippingProvider(id, req.body);
@@ -1510,7 +1510,7 @@ export async function registerRoutes(
   });
 
   // ============= WHATSAPP CONFIG API =============
-  app.get("/api/whatsapp-config", async (req, res) => {
+  app.get("/api/whatsapp-config", requirePermission('integrations', 'canView'), async (req, res) => {
     try {
       const config = await storage.getWhatsappConfig();
       res.json(config || { isActive: false, isConfigured: false });
@@ -1519,7 +1519,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/whatsapp-config", async (req, res) => {
+  app.patch("/api/whatsapp-config", requirePermission('integrations', 'canEdit'), async (req, res) => {
     try {
       const config = await storage.updateWhatsappConfig(req.body);
       res.json(config);
