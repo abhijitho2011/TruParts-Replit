@@ -455,10 +455,7 @@ export default function CataloguePage() {
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>
             <h1 className="text-2xl font-bold flex items-center gap-3" data-testid="text-catalogue-title">
-              <div className="h-10 w-10 rounded-lg bg-[#D9534F] flex items-center justify-center text-white">
-                <Package className="h-5 w-5" />
-              </div>
-              TruParts Catalogue
+              <span>Product Catalogue</span>
             </h1>
             <p className="text-muted-foreground text-sm mt-2 italic">
               True Quality Parts. Truly Priced Right.

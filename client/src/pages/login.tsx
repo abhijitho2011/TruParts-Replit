@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
-import { Loader2, Package } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import logoImage from "@assets/truparts-logo.svg";
 
 export default function LoginPage() {
   const [username, setUsername] = useState("");
@@ -38,9 +39,8 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
-          <div className="flex items-center justify-center gap-2 mb-2">
-            <Package className="h-8 w-8 text-primary" />
-            <span className="text-2xl font-bold">TruParts</span>
+          <div className="flex items-center justify-center mb-4">
+            <img src={logoImage} alt="TruParts" className="h-10 w-auto" />
           </div>
           <CardTitle data-testid="text-login-title">Sign In</CardTitle>
           <CardDescription>Enter your credentials to access the ERP system</CardDescription>
