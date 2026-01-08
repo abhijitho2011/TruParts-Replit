@@ -77,10 +77,10 @@ function ModelForm({
       return apiRequest("POST", "/api/models", data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/models"] });
       toast({ title: "Model created successfully" });
       onOpenChange(false);
       form.reset();
+      queryClient.invalidateQueries({ queryKey: ["/api/models"] });
     },
     onError: (error: Error) => {
       toast({

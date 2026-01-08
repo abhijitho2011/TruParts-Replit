@@ -358,6 +358,10 @@ export async function registerRoutes(
         "GST %": p.gstPercent,
         "Stock Quantity": p.stockQuantity,
         "Reorder Level": p.reorderLevel,
+        "Length (cm)": p.lengthCm || "",
+        "Width (cm)": p.widthCm || "",
+        "Height (cm)": p.heightCm || "",
+        "Storage Rack": p.storageRack || "",
         "Active": p.isActive ? "Yes" : "No",
       }));
       const ws = XLSX.utils.json_to_sheet(data);
@@ -383,10 +387,10 @@ export async function registerRoutes(
       const subCategories = await storage.getSubCategories();
       const brands = await storage.getBrands();
 
-      // Sample data row
+      // Sample data row - SKUs can be comma-separated for multiple SKUs
       const sampleData = [{
         "Name": "Sample Product",
-        "SKU": "SKU001",
+        "SKUs": "SKU001, SKU002, SKU003",
         "Brand": brands[0]?.name || "Brand Name",
         "Category": categories[0]?.name || "Category Name",
         "Sub Category": subCategories[0]?.name || "Sub Category Name",
@@ -398,6 +402,10 @@ export async function registerRoutes(
         "GST %": "18",
         "Stock Quantity": "10",
         "Reorder Level": "5",
+        "Length (cm)": "25.5",
+        "Width (cm)": "15.0",
+        "Height (cm)": "10.0",
+        "Storage Rack": "A1-R2",
       }];
 
       // Reference data sheets
@@ -479,9 +487,11 @@ export async function registerRoutes(
   });
 
   // Bulk import inventory from Excel - with validation
+  // Supports both "SKU" (single) and "SKUs" (comma-separated multiple)
   const importRowSchema = z.object({
     "Name": z.string().min(1, "Name is required"),
-    "SKU": z.string().min(1, "SKU is required"),
+    "SKU": z.string().optional(),
+    "SKUs": z.string().optional(),
     "Brand": z.string().min(1, "Brand is required"),
     "Category": z.string().min(1, "Category is required"),
     "Sub Category": z.string().optional(),
@@ -493,6 +503,10 @@ export async function registerRoutes(
     "GST %": z.union([z.string(), z.number()]).optional().transform(v => String(v || "18")),
     "Stock Quantity": z.union([z.string(), z.number()]).optional().transform(v => parseInt(String(v)) || 0),
     "Reorder Level": z.union([z.string(), z.number()]).optional().transform(v => parseInt(String(v)) || 5),
+    "Length (cm)": z.union([z.string(), z.number()]).optional().transform(v => v ? String(v) : null),
+    "Width (cm)": z.union([z.string(), z.number()]).optional().transform(v => v ? String(v) : null),
+    "Height (cm)": z.union([z.string(), z.number()]).optional().transform(v => v ? String(v) : null),
+    "Storage Rack": z.string().optional().transform(v => v?.trim() || null),
   });
 
   app.post("/api/products/import-excel", async (req, res) => {
@@ -556,7 +570,21 @@ export async function registerRoutes(
             continue;
           }
 
-          const productData = {
+          // Parse SKUs - support both "SKU" (single) and "SKUs" (comma-separated)
+          const skuString = validRow["SKUs"] || validRow["SKU"] || "";
+          const skuList = skuString
+            .split(/[,;]/)
+            .map((s: string) => s.trim())
+            .filter((s: string) => s.length > 0);
+          
+          if (skuList.length === 0) {
+            results.failed++;
+            results.errors.push(`Row ${rowNum} "${validRow["Name"]}": At least one SKU is required`);
+            continue;
+          }
+
+          // Clean up dimension fields - only include if they have valid values
+          const productData: any = {
             name: validRow["Name"],
             brandId: brand!.id,
             categoryId: category!.id,
@@ -569,9 +597,15 @@ export async function registerRoutes(
             salePrice: validRow["Sale Price"],
             stockQuantity: validRow["Stock Quantity"],
             reorderLevel: validRow["Reorder Level"],
-            skus: [validRow["SKU"]],
+            skus: skuList,
             openingStock: validRow["Stock Quantity"],
           };
+          
+          // Only add dimension fields if they have valid non-null values
+          if (validRow["Length (cm)"]) productData.lengthCm = validRow["Length (cm)"];
+          if (validRow["Width (cm)"]) productData.widthCm = validRow["Width (cm)"];
+          if (validRow["Height (cm)"]) productData.heightCm = validRow["Height (cm)"];
+          if (validRow["Storage Rack"]) productData.storageRack = validRow["Storage Rack"];
 
           await storage.createProduct(productData);
           results.success++;

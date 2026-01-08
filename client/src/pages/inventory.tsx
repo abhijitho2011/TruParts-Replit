@@ -88,6 +88,10 @@ const productFormSchema = z.object({
   salePrice: z.string().min(1, "Sale price is required"),
   openingStock: z.number().min(0, "Opening stock must be 0 or greater"),
   reorderLevel: z.number().min(0, "Reorder level must be 0 or greater"),
+  lengthCm: z.string().optional(),
+  widthCm: z.string().optional(),
+  heightCm: z.string().optional(),
+  storageRack: z.string().optional(),
   skus: z.array(z.string()).min(1, "At least one SKU is required"),
   imageUrls: z.array(z.string()).optional().default([]),
 });
@@ -136,6 +140,10 @@ function ProductForm({
       salePrice: product?.salePrice || "",
       openingStock: product?.stockQuantity || 0,
       reorderLevel: product?.reorderLevel || 5,
+      lengthCm: product?.lengthCm || "",
+      widthCm: product?.widthCm || "",
+      heightCm: product?.heightCm || "",
+      storageRack: product?.storageRack || "",
       skus: product?.skus?.map((s) => s.code) || [],
       imageUrls: product?.imageUrls || [],
     },
@@ -146,18 +154,33 @@ function ProductForm({
   const selectedCategoryId = form.watch("categoryId");
 
   const { data: models } = useQuery<Model[]>({
-    queryKey: ["/api/models", selectedMakeId],
-    enabled: !!selectedMakeId,
+    queryKey: ["/api/models", { makeId: selectedMakeId }],
+    queryFn: async () => {
+      const res = await fetch(`/api/models?makeId=${selectedMakeId}`);
+      if (!res.ok) throw new Error("Failed to fetch models");
+      return res.json();
+    },
+    enabled: selectedMakeId > 0,
   });
 
   const { data: variants } = useQuery<Variant[]>({
-    queryKey: ["/api/variants", selectedModelId],
-    enabled: !!selectedModelId,
+    queryKey: ["/api/variants", { modelId: selectedModelId }],
+    queryFn: async () => {
+      const res = await fetch(`/api/variants?modelId=${selectedModelId}`);
+      if (!res.ok) throw new Error("Failed to fetch variants");
+      return res.json();
+    },
+    enabled: selectedModelId > 0,
   });
 
   const { data: subCategories } = useQuery<SubCategory[]>({
-    queryKey: ["/api/sub-categories", selectedCategoryId],
-    enabled: !!selectedCategoryId,
+    queryKey: ["/api/sub-categories", { categoryId: selectedCategoryId }],
+    queryFn: async () => {
+      const res = await fetch(`/api/sub-categories?categoryId=${selectedCategoryId}`);
+      if (!res.ok) throw new Error("Failed to fetch sub-categories");
+      return res.json();
+    },
+    enabled: selectedCategoryId > 0,
   });
 
   const createMutation = useMutation({
@@ -213,7 +236,15 @@ function ProductForm({
   };
 
   const onSubmit = (data: ProductFormValues) => {
-    const submitData = { ...data, imageUrls };
+    // Clean up empty strings for optional decimal fields
+    const submitData = {
+      ...data,
+      imageUrls,
+      lengthCm: data.lengthCm && data.lengthCm.trim() !== "" ? data.lengthCm : undefined,
+      widthCm: data.widthCm && data.widthCm.trim() !== "" ? data.widthCm : undefined,
+      heightCm: data.heightCm && data.heightCm.trim() !== "" ? data.heightCm : undefined,
+      storageRack: data.storageRack && data.storageRack.trim() !== "" ? data.storageRack : undefined,
+    };
     if (product) {
       updateMutation.mutate(submitData);
     } else {
@@ -626,6 +657,83 @@ function ProductForm({
                         {...field}
                         onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
                         data-testid="input-reorder-level"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <div className="grid grid-cols-4 gap-4">
+              <FormField
+                control={form.control}
+                name="lengthCm"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Length (cm)</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        placeholder="0"
+                        {...field}
+                        data-testid="input-length"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="widthCm"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Width (cm)</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        placeholder="0"
+                        {...field}
+                        data-testid="input-width"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="heightCm"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Height (cm)</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        placeholder="0"
+                        {...field}
+                        data-testid="input-height"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="storageRack"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Storage Rack</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="e.g., A1-R2"
+                        {...field}
+                        data-testid="input-storage-rack"
                       />
                     </FormControl>
                     <FormMessage />

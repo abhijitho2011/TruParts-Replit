@@ -66,8 +66,13 @@ function VariantForm({
 
   const { data: makes } = useQuery<Make[]>({ queryKey: ["/api/makes"] });
   const { data: models } = useQuery<Model[]>({
-    queryKey: ["/api/models", selectedMakeId],
-    enabled: !!selectedMakeId,
+    queryKey: ["/api/models", { makeId: selectedMakeId }],
+    queryFn: async () => {
+      const res = await fetch(`/api/models?makeId=${selectedMakeId}`);
+      if (!res.ok) throw new Error("Failed to fetch models");
+      return res.json();
+    },
+    enabled: selectedMakeId > 0,
   });
 
   const form = useForm<VariantFormValues>({

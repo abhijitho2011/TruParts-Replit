@@ -229,10 +229,10 @@ function SubCategoryForm({
       return apiRequest("POST", "/api/sub-categories", data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/sub-categories"] });
       toast({ title: "Sub-category created successfully" });
       onOpenChange(false);
       form.reset();
+      queryClient.invalidateQueries({ queryKey: ["/api/sub-categories"] });
     },
     onError: (error: Error) => {
       toast({
