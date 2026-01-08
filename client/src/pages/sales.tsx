@@ -11,6 +11,7 @@ import {
   User,
   CreditCard,
   Banknote,
+  ScanLine,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,6 +55,9 @@ function ProductSearch({
   onAddToCart: (product: ProductWithRelations) => void;
 }) {
   const [search, setSearch] = useState("");
+  const [scanDialogOpen, setScanDialogOpen] = useState(false);
+  const [scanCode, setScanCode] = useState("");
+  const { toast } = useToast();
 
   const { data: products, isLoading } = useQuery<ProductWithRelations[]>({
     queryKey: ["/api/products", search],
@@ -66,18 +70,110 @@ function ProductSearch({
     enabled: search.length >= 2,
   });
 
+  const handleScanSubmit = async () => {
+    if (!scanCode.trim()) return;
+    
+    try {
+      const res = await fetch(`/api/products?search=${encodeURIComponent(scanCode.trim())}`, { 
+        credentials: "include" 
+      });
+      if (!res.ok) throw new Error("Failed to search product");
+      const results: ProductWithRelations[] = await res.json();
+      
+      if (results.length === 0) {
+        toast({
+          title: "Product not found",
+          description: `No product found with code: ${scanCode}`,
+          variant: "destructive",
+        });
+      } else if (results.length === 1) {
+        if (results[0].stockQuantity > 0) {
+          onAddToCart(results[0]);
+          toast({ title: `Added ${results[0].name} to cart` });
+          setScanDialogOpen(false);
+          setScanCode("");
+        } else {
+          toast({
+            title: "Out of stock",
+            description: `${results[0].name} is out of stock`,
+            variant: "destructive",
+          });
+        }
+      } else {
+        setSearch(scanCode);
+        setScanDialogOpen(false);
+        setScanCode("");
+        toast({ title: `Found ${results.length} products`, description: "Select from the list below" });
+      }
+    } catch (error) {
+      toast({
+        title: "Search failed",
+        description: "Could not search for the scanned code",
+        variant: "destructive",
+      });
+    }
+  };
+
   return (
     <div className="space-y-4">
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input
-          placeholder="Search by SKU or product name... (min 2 chars)"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="pl-9 h-12 text-base"
-          data-testid="input-product-search"
-        />
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search by SKU or product name... (min 2 chars)"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9 h-12 text-base"
+            data-testid="input-product-search"
+          />
+        </div>
+        <Button
+          variant="outline"
+          className="h-12 px-4"
+          onClick={() => setScanDialogOpen(true)}
+          data-testid="button-scan-barcode"
+        >
+          <ScanLine className="h-5 w-5 mr-2" />
+          Scan
+        </Button>
       </div>
+
+      <Dialog open={scanDialogOpen} onOpenChange={setScanDialogOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ScanLine className="h-5 w-5" />
+              Scan QR/Barcode
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Use a barcode scanner or manually enter the code below
+            </p>
+            <Input
+              placeholder="Enter or scan barcode/SKU..."
+              value={scanCode}
+              onChange={(e) => setScanCode(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  handleScanSubmit();
+                }
+              }}
+              autoFocus
+              className="h-12 text-lg font-mono"
+              data-testid="input-scan-code"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setScanDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleScanSubmit} data-testid="button-scan-submit">
+              Search
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {search.length >= 2 && (
         <Card>
