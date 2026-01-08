@@ -1107,7 +1107,12 @@ export async function registerRoutes(
       if (!order || !items || !Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ error: "Order and items are required" });
       }
-      const created = await storage.createSaleOrder(order, items);
+      
+      // Generate order number server-side
+      const orderNumber = await storage.getNextSaleOrderNumber();
+      const orderWithNumber = { ...order, orderNumber };
+      
+      const created = await storage.createSaleOrder(orderWithNumber, items);
       
       // Clear cart after creating sale order
       await storage.clearCart();
@@ -1188,7 +1193,12 @@ export async function registerRoutes(
       if (!order || !items || !Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ error: "Order and items are required" });
       }
-      const created = await storage.createPurchaseOrder(order, items);
+      
+      // Generate order number server-side
+      const orderNumber = await storage.getNextPurchaseOrderNumber();
+      const orderWithNumber = { ...order, orderNumber };
+      
+      const created = await storage.createPurchaseOrder(orderWithNumber, items);
       res.status(201).json(created);
     } catch (error) {
       console.error("Purchase order create error:", error);
