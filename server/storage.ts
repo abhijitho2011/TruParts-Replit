@@ -5,7 +5,7 @@ import {
   products, skus, parties, accounts, invoices, invoiceItems,
   payments, stockAdjustments, cartItems, saleOrders, saleOrderItems,
   purchaseOrders, purchaseOrderItems, paymentProviders, shippingProviders,
-  onlineOrders, onlineOrderItems, whatsappConfig,
+  onlineOrders, onlineOrderItems, whatsappConfig, roles, rolePermissions, users,
   type Make, type InsertMake,
   type Model, type InsertModel,
   type Variant, type InsertVariant,
@@ -29,6 +29,9 @@ import {
   type OnlineOrder, type InsertOnlineOrder,
   type OnlineOrderItem, type InsertOnlineOrderItem,
   type WhatsappConfig, type InsertWhatsappConfig,
+  type Role, type InsertRole,
+  type RolePermission, type InsertRolePermission,
+  type User, type InsertUser,
   type ProductWithRelations,
   type ModelWithMake,
   type VariantWithModel,
@@ -39,6 +42,11 @@ import {
   type PurchaseOrderWithItems,
   type OnlineOrderWithItems,
   type CatalogueProduct,
+  type RoleWithPermissions,
+  type UserWithRole,
+  type UserSession,
+  type PermissionModule,
+  PERMISSION_MODULES,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -169,6 +177,25 @@ export interface IStorage {
   // WhatsApp Config operations
   getWhatsappConfig(): Promise<WhatsappConfig | undefined>;
   updateWhatsappConfig(data: Partial<InsertWhatsappConfig>): Promise<WhatsappConfig>;
+
+  // Role operations
+  getRoles(): Promise<RoleWithPermissions[]>;
+  getRole(id: number): Promise<RoleWithPermissions | undefined>;
+  createRole(data: InsertRole, permissions: Omit<InsertRolePermission, 'roleId'>[]): Promise<Role>;
+  updateRole(id: number, data: Partial<InsertRole>, permissions?: Omit<InsertRolePermission, 'roleId'>[]): Promise<Role | undefined>;
+  deleteRole(id: number): Promise<void>;
+
+  // User operations
+  getUsers(): Promise<UserWithRole[]>;
+  getUser(id: number): Promise<UserWithRole | undefined>;
+  getUserByUsername(username: string): Promise<User | undefined>;
+  createUser(data: InsertUser): Promise<User>;
+  updateUser(id: number, data: Partial<InsertUser>): Promise<User | undefined>;
+  deleteUser(id: number): Promise<void>;
+  updateUserLastLogin(id: number): Promise<void>;
+
+  // Auth helpers
+  getUserSession(userId: number): Promise<UserSession | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1329,6 +1356,146 @@ export class DatabaseStorage implements IStorage {
       const [config] = await db.insert(whatsappConfig).values(data as InsertWhatsappConfig).returning();
       return config;
     }
+  }
+
+  // ============= ROLES =============
+  async getRoles(): Promise<RoleWithPermissions[]> {
+    const allRoles = await db.select().from(roles).orderBy(roles.name);
+    const result: RoleWithPermissions[] = [];
+    
+    for (const role of allRoles) {
+      const perms = await db.select().from(rolePermissions).where(eq(rolePermissions.roleId, role.id));
+      result.push({ ...role, permissions: perms });
+    }
+    
+    return result;
+  }
+
+  async getRole(id: number): Promise<RoleWithPermissions | undefined> {
+    const [role] = await db.select().from(roles).where(eq(roles.id, id));
+    if (!role) return undefined;
+    
+    const perms = await db.select().from(rolePermissions).where(eq(rolePermissions.roleId, id));
+    return { ...role, permissions: perms };
+  }
+
+  async createRole(data: InsertRole, permissions: Omit<InsertRolePermission, 'roleId'>[]): Promise<Role> {
+    const [role] = await db.insert(roles).values(data).returning();
+    
+    for (const perm of permissions) {
+      await db.insert(rolePermissions).values({ ...perm, roleId: role.id });
+    }
+    
+    return role;
+  }
+
+  async updateRole(id: number, data: Partial<InsertRole>, permissions?: Omit<InsertRolePermission, 'roleId'>[]): Promise<Role | undefined> {
+    const [role] = await db.update(roles).set(data).where(eq(roles.id, id)).returning();
+    if (!role) return undefined;
+    
+    if (permissions) {
+      await db.delete(rolePermissions).where(eq(rolePermissions.roleId, id));
+      for (const perm of permissions) {
+        await db.insert(rolePermissions).values({ ...perm, roleId: id });
+      }
+    }
+    
+    return role;
+  }
+
+  async deleteRole(id: number): Promise<void> {
+    await db.delete(rolePermissions).where(eq(rolePermissions.roleId, id));
+    await db.delete(roles).where(eq(roles.id, id));
+  }
+
+  // ============= USERS =============
+  async getUsers(): Promise<UserWithRole[]> {
+    const allUsers = await db.select({
+      id: users.id,
+      username: users.username,
+      fullName: users.fullName,
+      email: users.email,
+      phone: users.phone,
+      roleId: users.roleId,
+      isActive: users.isActive,
+      lastLoginAt: users.lastLoginAt,
+      createdAt: users.createdAt,
+    }).from(users).orderBy(users.fullName);
+    
+    const result: UserWithRole[] = [];
+    for (const user of allUsers) {
+      const role = await this.getRole(user.roleId);
+      result.push({ ...user, role });
+    }
+    
+    return result;
+  }
+
+  async getUser(id: number): Promise<UserWithRole | undefined> {
+    const [user] = await db.select({
+      id: users.id,
+      username: users.username,
+      fullName: users.fullName,
+      email: users.email,
+      phone: users.phone,
+      roleId: users.roleId,
+      isActive: users.isActive,
+      lastLoginAt: users.lastLoginAt,
+      createdAt: users.createdAt,
+    }).from(users).where(eq(users.id, id));
+    if (!user) return undefined;
+    
+    const role = await this.getRole(user.roleId);
+    return { ...user, role };
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user;
+  }
+
+  async createUser(data: InsertUser): Promise<User> {
+    const [user] = await db.insert(users).values(data).returning();
+    return user;
+  }
+
+  async updateUser(id: number, data: Partial<InsertUser>): Promise<User | undefined> {
+    const [user] = await db.update(users).set(data).where(eq(users.id, id)).returning();
+    return user;
+  }
+
+  async deleteUser(id: number): Promise<void> {
+    await db.delete(users).where(eq(users.id, id));
+  }
+
+  async updateUserLastLogin(id: number): Promise<void> {
+    await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, id));
+  }
+
+  async getUserSession(userId: number): Promise<UserSession | undefined> {
+    const user = await this.getUser(userId);
+    if (!user || !user.role) return undefined;
+    
+    const permissions: Record<PermissionModule, { canView: boolean; canCreate: boolean; canEdit: boolean; canDelete: boolean }> = {} as any;
+    
+    for (const mod of PERMISSION_MODULES) {
+      const perm = user.role.permissions?.find(p => p.module === mod);
+      permissions[mod] = {
+        canView: perm?.canView || false,
+        canCreate: perm?.canCreate || false,
+        canEdit: perm?.canEdit || false,
+        canDelete: perm?.canDelete || false,
+      };
+    }
+    
+    return {
+      id: user.id,
+      username: user.username,
+      fullName: user.fullName,
+      roleId: user.roleId,
+      roleName: user.role.name,
+      permissions,
+    };
   }
 }
 
