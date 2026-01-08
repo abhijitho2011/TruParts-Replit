@@ -1003,5 +1003,227 @@ export async function registerRoutes(
     }
   });
 
+  // ============= CART ROUTES =============
+  app.get("/api/cart", async (_req, res) => {
+    try {
+      const items = await storage.getCartItems();
+      res.json(items);
+    } catch (error) {
+      console.error("Cart fetch error:", error);
+      res.status(500).json({ error: "Failed to fetch cart" });
+    }
+  });
+
+  app.post("/api/cart", async (req, res) => {
+    try {
+      const { productId, quantity, skuCode } = req.body;
+      if (!productId || !quantity) {
+        return res.status(400).json({ error: "productId and quantity are required" });
+      }
+      const item = await storage.addToCart(productId, quantity, skuCode);
+      res.status(201).json(item);
+    } catch (error) {
+      console.error("Cart add error:", error);
+      res.status(500).json({ error: "Failed to add to cart" });
+    }
+  });
+
+  app.patch("/api/cart/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { quantity } = req.body;
+      if (quantity === undefined || quantity < 1) {
+        return res.status(400).json({ error: "Valid quantity is required" });
+      }
+      const item = await storage.updateCartItem(id, quantity);
+      if (!item) {
+        return res.status(404).json({ error: "Cart item not found" });
+      }
+      res.json(item);
+    } catch (error) {
+      console.error("Cart update error:", error);
+      res.status(500).json({ error: "Failed to update cart item" });
+    }
+  });
+
+  app.delete("/api/cart/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.removeFromCart(id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Cart delete error:", error);
+      res.status(500).json({ error: "Failed to remove from cart" });
+    }
+  });
+
+  app.delete("/api/cart", async (_req, res) => {
+    try {
+      await storage.clearCart();
+      res.status(204).send();
+    } catch (error) {
+      console.error("Cart clear error:", error);
+      res.status(500).json({ error: "Failed to clear cart" });
+    }
+  });
+
+  // ============= SALE ORDER ROUTES =============
+  app.get("/api/sale-orders", async (_req, res) => {
+    try {
+      const orders = await storage.getSaleOrders();
+      res.json(orders);
+    } catch (error) {
+      console.error("Sale orders fetch error:", error);
+      res.status(500).json({ error: "Failed to fetch sale orders" });
+    }
+  });
+
+  app.get("/api/sale-orders/next-number", async (_req, res) => {
+    try {
+      const number = await storage.getNextSaleOrderNumber();
+      res.json({ orderNumber: number });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to get next order number" });
+    }
+  });
+
+  app.get("/api/sale-orders/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const order = await storage.getSaleOrder(id);
+      if (!order) {
+        return res.status(404).json({ error: "Sale order not found" });
+      }
+      res.json(order);
+    } catch (error) {
+      console.error("Sale order fetch error:", error);
+      res.status(500).json({ error: "Failed to fetch sale order" });
+    }
+  });
+
+  app.post("/api/sale-orders", async (req, res) => {
+    try {
+      const { order, items } = req.body;
+      if (!order || !items || !Array.isArray(items) || items.length === 0) {
+        return res.status(400).json({ error: "Order and items are required" });
+      }
+      const created = await storage.createSaleOrder(order, items);
+      
+      // Clear cart after creating sale order
+      await storage.clearCart();
+      
+      res.status(201).json(created);
+    } catch (error) {
+      console.error("Sale order create error:", error);
+      res.status(500).json({ error: "Failed to create sale order" });
+    }
+  });
+
+  app.patch("/api/sale-orders/:id/status", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { status } = req.body;
+      if (!status) {
+        return res.status(400).json({ error: "Status is required" });
+      }
+      const order = await storage.updateSaleOrderStatus(id, status);
+      if (!order) {
+        return res.status(404).json({ error: "Sale order not found" });
+      }
+      res.json(order);
+    } catch (error) {
+      console.error("Sale order status update error:", error);
+      res.status(500).json({ error: "Failed to update sale order status" });
+    }
+  });
+
+  app.delete("/api/sale-orders/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteSaleOrder(id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Sale order delete error:", error);
+      res.status(500).json({ error: "Failed to delete sale order" });
+    }
+  });
+
+  // ============= PURCHASE ORDER ROUTES =============
+  app.get("/api/purchase-orders", async (_req, res) => {
+    try {
+      const orders = await storage.getPurchaseOrders();
+      res.json(orders);
+    } catch (error) {
+      console.error("Purchase orders fetch error:", error);
+      res.status(500).json({ error: "Failed to fetch purchase orders" });
+    }
+  });
+
+  app.get("/api/purchase-orders/next-number", async (_req, res) => {
+    try {
+      const number = await storage.getNextPurchaseOrderNumber();
+      res.json({ orderNumber: number });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to get next order number" });
+    }
+  });
+
+  app.get("/api/purchase-orders/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const order = await storage.getPurchaseOrder(id);
+      if (!order) {
+        return res.status(404).json({ error: "Purchase order not found" });
+      }
+      res.json(order);
+    } catch (error) {
+      console.error("Purchase order fetch error:", error);
+      res.status(500).json({ error: "Failed to fetch purchase order" });
+    }
+  });
+
+  app.post("/api/purchase-orders", async (req, res) => {
+    try {
+      const { order, items } = req.body;
+      if (!order || !items || !Array.isArray(items) || items.length === 0) {
+        return res.status(400).json({ error: "Order and items are required" });
+      }
+      const created = await storage.createPurchaseOrder(order, items);
+      res.status(201).json(created);
+    } catch (error) {
+      console.error("Purchase order create error:", error);
+      res.status(500).json({ error: "Failed to create purchase order" });
+    }
+  });
+
+  app.patch("/api/purchase-orders/:id/status", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { status } = req.body;
+      if (!status) {
+        return res.status(400).json({ error: "Status is required" });
+      }
+      const order = await storage.updatePurchaseOrderStatus(id, status);
+      if (!order) {
+        return res.status(404).json({ error: "Purchase order not found" });
+      }
+      res.json(order);
+    } catch (error) {
+      console.error("Purchase order status update error:", error);
+      res.status(500).json({ error: "Failed to update purchase order status" });
+    }
+  });
+
+  app.delete("/api/purchase-orders/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deletePurchaseOrder(id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Purchase order delete error:", error);
+      res.status(500).json({ error: "Failed to delete purchase order" });
+    }
+  });
+
   return httpServer;
 }
