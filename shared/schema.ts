@@ -222,6 +222,102 @@ export const paymentsRelations = relations(payments, ({ one }) => ({
   account: one(accounts, { fields: [payments.accountId], references: [accounts.id] }),
 }));
 
+// ============= SHOPPING CART =============
+export const cartItems = pgTable("cart_items", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  productId: integer("product_id").notNull().references(() => products.id),
+  skuCode: text("sku_code"),
+  quantity: integer("quantity").notNull().default(1),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const cartItemsRelations = relations(cartItems, ({ one }) => ({
+  product: one(products, { fields: [cartItems.productId], references: [products.id] }),
+}));
+
+// ============= SALE ORDERS (QUOTATIONS / PENDING ORDERS) =============
+export const saleOrders = pgTable("sale_orders", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  orderNumber: text("order_number").notNull().unique(),
+  orderDate: date("order_date").notNull(),
+  partyId: integer("party_id").references(() => parties.id),
+  partyName: text("party_name").notNull(),
+  partyPhone: text("party_phone"),
+  subtotal: decimal("subtotal", { precision: 14, scale: 2 }).notNull(),
+  cgstAmount: decimal("cgst_amount", { precision: 12, scale: 2 }).notNull(),
+  sgstAmount: decimal("sgst_amount", { precision: 12, scale: 2 }).notNull(),
+  totalAmount: decimal("total_amount", { precision: 14, scale: 2 }).notNull(),
+  status: text("status").notNull().default("pending"), // 'pending', 'confirmed', 'invoiced', 'cancelled'
+  notes: text("notes"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const saleOrdersRelations = relations(saleOrders, ({ one, many }) => ({
+  party: one(parties, { fields: [saleOrders.partyId], references: [parties.id] }),
+  items: many(saleOrderItems),
+}));
+
+export const saleOrderItems = pgTable("sale_order_items", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  saleOrderId: integer("sale_order_id").notNull().references(() => saleOrders.id),
+  productId: integer("product_id").notNull().references(() => products.id),
+  skuCode: text("sku_code"),
+  productName: text("product_name").notNull(),
+  quantity: integer("quantity").notNull(),
+  unitPrice: decimal("unit_price", { precision: 12, scale: 2 }).notNull(),
+  gstPercent: decimal("gst_percent", { precision: 5, scale: 2 }).notNull(),
+  taxableAmount: decimal("taxable_amount", { precision: 12, scale: 2 }).notNull(),
+  cgstAmount: decimal("cgst_amount", { precision: 10, scale: 2 }).notNull(),
+  sgstAmount: decimal("sgst_amount", { precision: 10, scale: 2 }).notNull(),
+  totalAmount: decimal("total_amount", { precision: 12, scale: 2 }).notNull(),
+});
+
+export const saleOrderItemsRelations = relations(saleOrderItems, ({ one }) => ({
+  saleOrder: one(saleOrders, { fields: [saleOrderItems.saleOrderId], references: [saleOrders.id] }),
+  product: one(products, { fields: [saleOrderItems.productId], references: [products.id] }),
+}));
+
+// ============= PURCHASE ORDERS =============
+export const purchaseOrders = pgTable("purchase_orders", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  orderNumber: text("order_number").notNull().unique(),
+  orderDate: date("order_date").notNull(),
+  partyId: integer("party_id").notNull().references(() => parties.id),
+  partyName: text("party_name").notNull(),
+  subtotal: decimal("subtotal", { precision: 14, scale: 2 }).notNull(),
+  cgstAmount: decimal("cgst_amount", { precision: 12, scale: 2 }).notNull(),
+  sgstAmount: decimal("sgst_amount", { precision: 12, scale: 2 }).notNull(),
+  totalAmount: decimal("total_amount", { precision: 14, scale: 2 }).notNull(),
+  status: text("status").notNull().default("pending"), // 'pending', 'confirmed', 'received', 'cancelled'
+  notes: text("notes"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const purchaseOrdersRelations = relations(purchaseOrders, ({ one, many }) => ({
+  party: one(parties, { fields: [purchaseOrders.partyId], references: [parties.id] }),
+  items: many(purchaseOrderItems),
+}));
+
+export const purchaseOrderItems = pgTable("purchase_order_items", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  purchaseOrderId: integer("purchase_order_id").notNull().references(() => purchaseOrders.id),
+  productId: integer("product_id").notNull().references(() => products.id),
+  skuCode: text("sku_code"),
+  productName: text("product_name").notNull(),
+  quantity: integer("quantity").notNull(),
+  unitPrice: decimal("unit_price", { precision: 12, scale: 2 }).notNull(),
+  gstPercent: decimal("gst_percent", { precision: 5, scale: 2 }).notNull(),
+  taxableAmount: decimal("taxable_amount", { precision: 12, scale: 2 }).notNull(),
+  cgstAmount: decimal("cgst_amount", { precision: 10, scale: 2 }).notNull(),
+  sgstAmount: decimal("sgst_amount", { precision: 10, scale: 2 }).notNull(),
+  totalAmount: decimal("total_amount", { precision: 12, scale: 2 }).notNull(),
+});
+
+export const purchaseOrderItemsRelations = relations(purchaseOrderItems, ({ one }) => ({
+  purchaseOrder: one(purchaseOrders, { fields: [purchaseOrderItems.purchaseOrderId], references: [purchaseOrders.id] }),
+  product: one(products, { fields: [purchaseOrderItems.productId], references: [products.id] }),
+}));
+
 // ============= STOCK ADJUSTMENTS (AUDIT TRAIL) =============
 export const stockAdjustments = pgTable("stock_adjustments", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
@@ -251,6 +347,11 @@ export const insertInvoiceSchema = createInsertSchema(invoices).omit({ id: true,
 export const insertInvoiceItemSchema = createInsertSchema(invoiceItems).omit({ id: true });
 export const insertPaymentSchema = createInsertSchema(payments).omit({ id: true, createdAt: true });
 export const insertStockAdjustmentSchema = createInsertSchema(stockAdjustments).omit({ id: true, createdAt: true });
+export const insertCartItemSchema = createInsertSchema(cartItems).omit({ id: true, createdAt: true });
+export const insertSaleOrderSchema = createInsertSchema(saleOrders).omit({ id: true, createdAt: true });
+export const insertSaleOrderItemSchema = createInsertSchema(saleOrderItems).omit({ id: true });
+export const insertPurchaseOrderSchema = createInsertSchema(purchaseOrders).omit({ id: true, createdAt: true });
+export const insertPurchaseOrderItemSchema = createInsertSchema(purchaseOrderItems).omit({ id: true });
 
 // ============= TYPES =============
 export type Make = typeof makes.$inferSelect;
@@ -281,6 +382,16 @@ export type Payment = typeof payments.$inferSelect;
 export type InsertPayment = z.infer<typeof insertPaymentSchema>;
 export type StockAdjustment = typeof stockAdjustments.$inferSelect;
 export type InsertStockAdjustment = z.infer<typeof insertStockAdjustmentSchema>;
+export type CartItemDB = typeof cartItems.$inferSelect;
+export type InsertCartItem = z.infer<typeof insertCartItemSchema>;
+export type SaleOrder = typeof saleOrders.$inferSelect;
+export type InsertSaleOrder = z.infer<typeof insertSaleOrderSchema>;
+export type SaleOrderItem = typeof saleOrderItems.$inferSelect;
+export type InsertSaleOrderItem = z.infer<typeof insertSaleOrderItemSchema>;
+export type PurchaseOrder = typeof purchaseOrders.$inferSelect;
+export type InsertPurchaseOrder = z.infer<typeof insertPurchaseOrderSchema>;
+export type PurchaseOrderItem = typeof purchaseOrderItems.$inferSelect;
+export type InsertPurchaseOrderItem = z.infer<typeof insertPurchaseOrderItemSchema>;
 
 // ============= EXTENDED TYPES FOR FRONTEND =============
 export type ProductWithRelations = Product & {
@@ -308,6 +419,20 @@ export type VariantWithModel = Variant & {
 
 export type SubCategoryWithCategory = SubCategory & {
   category?: Category;
+};
+
+export type CartItemWithProduct = CartItemDB & {
+  product: ProductWithRelations;
+};
+
+export type SaleOrderWithItems = SaleOrder & {
+  party?: Party | null;
+  items?: SaleOrderItem[];
+};
+
+export type PurchaseOrderWithItems = PurchaseOrder & {
+  party?: Party;
+  items?: PurchaseOrderItem[];
 };
 
 // Cart types for frontend
