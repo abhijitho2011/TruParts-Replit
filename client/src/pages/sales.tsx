@@ -647,56 +647,97 @@ function PaymentDialog({
 export default function Sales() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
-  const [loadedSaleOrderId, setLoadedSaleOrderId] = useState<number | null>(null);
+  const [isLoadingFromOrder, setIsLoadingFromOrder] = useState(false);
+  const [processedOrderIds, setProcessedOrderIds] = useState<Set<number>>(new Set());
   const searchString = useSearch();
   const [, setLocation] = useLocation();
+  const { toast } = useToast();
 
   // Load from sale order if query param is present
   useEffect(() => {
     const params = new URLSearchParams(searchString);
     const saleOrderId = params.get("saleOrderId");
     
-    if (saleOrderId && parseInt(saleOrderId) !== loadedSaleOrderId) {
-      const orderId = parseInt(saleOrderId);
-      setLoadedSaleOrderId(orderId);
-      
-      // Fetch sale order and load items into cart
-      fetch(`/api/sale-orders/${orderId}`, { credentials: "include" })
-        .then(res => res.json())
-        .then(order => {
-          if (order && order.items) {
-            // Fetch products to get full product data
-            Promise.all(
-              order.items.map((item: any) =>
-                fetch(`/api/products/${item.productId}`, { credentials: "include" })
-                  .then(res => res.json())
-                  .catch(() => null)
-              )
-            ).then(products => {
-              const cartItems: CartItem[] = order.items
-                .map((item: any, index: number) => {
-                  const product = products[index];
-                  if (!product) return null;
-                  return {
-                    productId: item.productId,
-                    product,
-                    skuCode: item.skuCode,
-                    quantity: item.quantity,
-                    unitPrice: item.unitPrice,
-                    gstPercent: item.gstPercent,
-                  };
+    if (!saleOrderId || isLoadingFromOrder) return;
+    
+    const orderId = parseInt(saleOrderId);
+    if (processedOrderIds.has(orderId)) return;
+    
+    setIsLoadingFromOrder(true);
+    
+    // Fetch sale order and load items into cart
+    fetch(`/api/sale-orders/${orderId}`, { credentials: "include" })
+      .then(res => {
+        if (!res.ok) throw new Error("Failed to load sale order");
+        return res.json();
+      })
+      .then(async (order) => {
+        if (order && order.items && order.items.length > 0) {
+          // Fetch products to get full product data
+          const products = await Promise.all(
+            order.items.map((item: any) =>
+              fetch(`/api/products/${item.productId}`, { credentials: "include" })
+                .then(res => {
+                  if (!res.ok) return null;
+                  return res.json();
                 })
-                .filter(Boolean) as CartItem[];
-              
-              setCart(cartItems);
-              // Clear the URL param to prevent re-loading
-              setLocation("/sales", { replace: true });
+                .catch(() => null)
+            )
+          );
+          
+          const cartItems: CartItem[] = order.items
+            .map((item: any, index: number) => {
+              const product = products[index];
+              if (!product) return null;
+              return {
+                productId: item.productId,
+                product,
+                skuCode: item.skuCode,
+                quantity: item.quantity,
+                unitPrice: item.unitPrice,
+                gstPercent: item.gstPercent,
+              };
+            })
+            .filter(Boolean) as CartItem[];
+          
+          if (cartItems.length > 0) {
+            setCart(cartItems);
+            setProcessedOrderIds(prev => new Set(prev).add(orderId));
+            setLocation("/sales", { replace: true });
+            const skippedCount = order.items.length - cartItems.length;
+            if (skippedCount > 0) {
+              toast({ 
+                title: "Partially loaded", 
+                description: `${cartItems.length} items loaded. ${skippedCount} items skipped (products not found).`,
+              });
+            } else {
+              toast({ title: "Loaded", description: `${cartItems.length} items loaded from sale order` });
+            }
+          } else {
+            setProcessedOrderIds(prev => new Set(prev).add(orderId));
+            setLocation("/sales", { replace: true });
+            toast({ 
+              title: "Error", 
+              description: "Could not load products from sale order - products may have been deleted", 
+              variant: "destructive" 
             });
           }
-        })
-        .catch(console.error);
-    }
-  }, [searchString, loadedSaleOrderId, setLocation]);
+        }
+      })
+      .catch((error) => {
+        console.error(error);
+        setProcessedOrderIds(prev => new Set(prev).add(orderId));
+        setLocation("/sales", { replace: true });
+        toast({ 
+          title: "Error", 
+          description: "Failed to load sale order", 
+          variant: "destructive" 
+        });
+      })
+      .finally(() => {
+        setIsLoadingFromOrder(false);
+      });
+  }, [searchString, isLoadingFromOrder, processedOrderIds, setLocation, toast]);
 
   const addToCart = (product: ProductWithRelations) => {
     setCart((prev) => {

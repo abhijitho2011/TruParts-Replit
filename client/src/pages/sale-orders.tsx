@@ -85,7 +85,6 @@ export default function SaleOrders() {
   const handleMoveToSales = (order: SaleOrderWithItems) => {
     // Navigate to sales page with sale order ID
     setLocation(`/sales?saleOrderId=${order.id}`);
-    toast({ title: "Loading", description: "Opening in Sales for checkout..." });
   };
 
   const handleViewDetails = (order: SaleOrderWithItems) => {
