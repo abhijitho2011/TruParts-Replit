@@ -27,16 +27,24 @@ export function calculateGstFromInclusive(
   const price = typeof inclusivePrice === "string" ? parseFloat(inclusivePrice) : inclusivePrice;
   const gst = typeof gstPercent === "string" ? parseFloat(gstPercent) : gstPercent;
   
-  const taxableAmount = price / (1 + gst / 100);
-  const totalGst = price - taxableAmount;
-  const cgst = totalGst / 2;
-  const sgst = totalGst / 2;
+  // Round price to 2 decimal places first to avoid floating point issues
+  const roundedPrice = Math.round(price * 100) / 100;
+  
+  // Calculate taxable amount and round it
+  const taxableAmount = Math.round((roundedPrice / (1 + gst / 100)) * 100) / 100;
+  
+  // Calculate total GST as the difference (ensures it adds back correctly)
+  const totalGst = Math.round((roundedPrice - taxableAmount) * 100) / 100;
+  
+  // Split GST into CGST and SGST, ensuring they add up to totalGst
+  const cgst = Math.round((totalGst / 2) * 100) / 100;
+  const sgst = Math.round((totalGst - cgst) * 100) / 100; // Use remainder to avoid rounding errors
   
   return {
-    taxableAmount: Math.round(taxableAmount * 100) / 100,
-    cgst: Math.round(cgst * 100) / 100,
-    sgst: Math.round(sgst * 100) / 100,
-    total: price,
+    taxableAmount,
+    cgst,
+    sgst,
+    total: roundedPrice,
   };
 }
 
