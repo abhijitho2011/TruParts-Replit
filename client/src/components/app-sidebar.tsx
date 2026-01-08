@@ -24,6 +24,7 @@ import {
   Shield,
   UserCog,
   LogOut,
+  Monitor,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -52,6 +53,7 @@ import logoImage from "@assets/WhatsApp_Image_2026-01-06_at_6.52.06_PM_176770602
 
 const mainNavItems = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
+  { title: "POS", url: "/pos", icon: Monitor },
   { title: "Inventory", url: "/inventory", icon: Package },
   { title: "Cart", url: "/cart", icon: ShoppingCart },
   { title: "Sale Orders", url: "/sale-orders", icon: FileText },
@@ -61,6 +63,7 @@ const mainNavItems = [
   { title: "Invoices", url: "/invoices", icon: FileText },
   { title: "Payments", url: "/payments", icon: CreditCard },
   { title: "Parties", url: "/parties", icon: Users },
+  { title: "Accounts", url: "/settings/accounts", icon: Wallet },
   { title: "Ledger", url: "/ledger", icon: BookOpen },
   { title: "Reports", url: "/reports", icon: BarChart3 },
   { title: "Catalogue", url: "/catalogue", icon: BookMarked },
@@ -78,13 +81,6 @@ const settingsItems = [
       { title: "Variants", url: "/settings/variants", icon: Car },
       { title: "Categories", url: "/settings/categories", icon: Layers },
       { title: "Brands", url: "/settings/brands", icon: BadgeCheck },
-    ],
-  },
-  {
-    title: "Accounts",
-    icon: Wallet,
-    children: [
-      { title: "Cash & Bank", url: "/settings/accounts", icon: Wallet },
     ],
   },
 ];
