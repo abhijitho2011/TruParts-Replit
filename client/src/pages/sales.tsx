@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useSearch, useLocation } from "wouter";
-import { Html5Qrcode } from "html5-qrcode";
+import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import {
   Search,
   ShoppingCart,
@@ -118,14 +118,28 @@ function ProductSearch({
 
   const startScanner = async () => {
     try {
-      const scanner = new Html5Qrcode("qr-reader");
+      const formatsToSupport = [
+        Html5QrcodeSupportedFormats.QR_CODE,
+        Html5QrcodeSupportedFormats.EAN_13,
+        Html5QrcodeSupportedFormats.EAN_8,
+        Html5QrcodeSupportedFormats.UPC_A,
+        Html5QrcodeSupportedFormats.UPC_E,
+        Html5QrcodeSupportedFormats.CODE_128,
+        Html5QrcodeSupportedFormats.CODE_39,
+        Html5QrcodeSupportedFormats.CODE_93,
+        Html5QrcodeSupportedFormats.CODABAR,
+        Html5QrcodeSupportedFormats.ITF,
+      ];
+      
+      const scanner = new Html5Qrcode("qr-reader", { formatsToSupport });
       scannerRef.current = scanner;
       
       await scanner.start(
         { facingMode: "environment" },
         {
           fps: 10,
-          qrbox: { width: 250, height: 250 },
+          qrbox: { width: 250, height: 150 },
+          aspectRatio: 1.5,
         },
         async (decodedText) => {
           await stopScanner();
@@ -137,7 +151,7 @@ function ProductSearch({
     } catch (err) {
       toast({
         title: "Camera error",
-        description: "Could not access camera. Please check permissions or use manual entry.",
+        description: "Could not access camera. Please check permissions.",
         variant: "destructive",
       });
       setIsScanning(false);
@@ -165,6 +179,15 @@ function ProductSearch({
       stopScanner();
     };
   }, []);
+
+  useEffect(() => {
+    if (scanDialogOpen && !isScanning) {
+      const timer = setTimeout(() => {
+        startScanner();
+      }, 300);
+      return () => clearTimeout(timer);
+    }
+  }, [scanDialogOpen]);
 
   return (
     <div className="space-y-4">
@@ -205,30 +228,23 @@ function ProductSearch({
             <div 
               id="qr-reader" 
               className="w-full bg-muted rounded-lg overflow-hidden"
-              style={{ minHeight: isScanning ? "300px" : "0px" }}
+              style={{ minHeight: "300px" }}
             />
             
             {!isScanning && (
-              <Button 
-                onClick={startScanner} 
-                className="w-full"
-                data-testid="button-start-camera"
-              >
-                <Camera className="h-4 w-4 mr-2" />
-                Start Camera Scanner
-              </Button>
+              <p className="text-center text-sm text-muted-foreground">
+                Starting camera...
+              </p>
             )}
             
-            {isScanning && (
-              <Button 
-                variant="outline" 
-                onClick={stopScanner} 
-                className="w-full"
-              >
-                <X className="h-4 w-4 mr-2" />
-                Stop Camera
-              </Button>
-            )}
+            <Button 
+              variant="outline" 
+              onClick={closeScanDialog} 
+              className="w-full"
+            >
+              <X className="h-4 w-4 mr-2" />
+              Close Scanner
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
