@@ -15,6 +15,9 @@ declare module "express-session" {
 const app = express();
 const httpServer = createServer(app);
 
+// Trust Replit's reverse proxy for secure cookies
+app.set('trust proxy', 1);
+
 declare module "http" {
   interface IncomingMessage {
     rawBody: unknown;
@@ -38,6 +41,7 @@ app.use(session({
   cookie: {
     secure: process.env.NODE_ENV === 'production',
     httpOnly: true,
+    sameSite: 'lax',
     maxAge: 24 * 60 * 60 * 1000, // 24 hours
   },
 }));
