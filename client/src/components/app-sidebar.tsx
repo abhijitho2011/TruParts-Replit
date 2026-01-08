@@ -21,7 +21,12 @@ import {
   ClipboardList,
   Globe,
   Plug,
+  Shield,
+  UserCog,
+  LogOut,
 } from "lucide-react";
+import { useAuth } from "@/lib/auth";
+import { Button } from "@/components/ui/button";
 import {
   Sidebar,
   SidebarContent,
@@ -84,9 +89,15 @@ const settingsItems = [
   },
 ];
 
+const adminItems = [
+  { title: "User Management", url: "/admin/users", icon: UserCog },
+  { title: "Role Management", url: "/admin/roles", icon: Shield },
+];
+
 export function AppSidebar() {
   const [location] = useLocation();
   const [openSettings, setOpenSettings] = useState<string[]>([]);
+  const { user, logout, hasPermission } = useAuth();
 
   const toggleSetting = (title: string) => {
     setOpenSettings((prev) =>
@@ -95,6 +106,8 @@ export function AppSidebar() {
         : [...prev, title]
     );
   };
+
+  const showAdmin = hasPermission('admin_users', 'canView') || hasPermission('admin_roles', 'canView');
 
   return (
     <Sidebar>
@@ -185,13 +198,57 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        {showAdmin && (
+          <SidebarGroup>
+            <SidebarGroupLabel className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Administration
+            </SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {adminItems.map((item) => {
+                  const permModule = item.url === '/admin/users' ? 'admin_users' : 'admin_roles';
+                  if (!hasPermission(permModule, 'canView')) return null;
+                  return (
+                    <SidebarMenuItem key={item.title}>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={location === item.url}
+                        data-testid={`nav-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
+                      >
+                        <Link href={item.url}>
+                          <item.icon className="h-4 w-4" />
+                          <span>{item.title}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
       </SidebarContent>
 
       <SidebarFooter className="border-t border-sidebar-border p-4">
-        <div className="space-y-2">
-          <p className="text-xs font-medium text-[#D9534F] italic">
-            True Quality Parts. Truly Priced Right.
-          </p>
+        <div className="space-y-3">
+          {user && (
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-col min-w-0">
+                <span className="text-sm font-medium truncate" data-testid="text-user-name">{user.fullName}</span>
+                <span className="text-xs text-muted-foreground truncate">{user.roleName}</span>
+              </div>
+              <Button
+                size="icon"
+                variant="ghost"
+                onClick={logout}
+                data-testid="button-logout"
+                className="shrink-0"
+              >
+                <LogOut className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
           <div className="text-xs text-muted-foreground">
             <span>FY 2025-26</span>
             <span className="mx-2">|</span>
