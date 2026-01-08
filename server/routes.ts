@@ -833,7 +833,11 @@ export async function registerRoutes(
         saleOrderId: z.number().nullable().optional(),
       });
       
-      const invoiceData = insertInvoiceSchema.parse(req.body) as any;
+      // Use a modified schema that doesn't require invoiceNumber (auto-generated)
+      const invoiceRequestSchema = insertInvoiceSchema.omit({ invoiceNumber: true }).extend({
+        invoiceNumber: z.string().optional(),
+      });
+      const invoiceData = invoiceRequestSchema.parse(req.body) as any;
       const { items, saleOrderId } = requestSchema.parse(req.body);
       
       const financialYear = invoiceData.financialYear || getCurrentFinancialYear();
