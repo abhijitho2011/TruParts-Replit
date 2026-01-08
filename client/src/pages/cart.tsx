@@ -121,30 +121,58 @@ export default function Cart() {
 
   const handleConfirmCheckout = async () => {
     const today = new Date().toISOString().split("T")[0];
-    const subtotal = calculateSubtotal();
+    
+    // Calculate totals with GST breakdown
+    let orderSubtotal = 0;
+    let orderCgst = 0;
+    let orderSgst = 0;
+    let orderTotal = 0;
+    
+    const items = cartItems.map(item => {
+      const lineTotal = parseFloat(item.product.salePrice) * item.quantity;
+      const gstPercent = parseFloat(item.product.gstPercent);
+      const taxableAmount = lineTotal / (1 + gstPercent / 100);
+      const cgstAmount = taxableAmount * (gstPercent / 200);
+      const sgstAmount = taxableAmount * (gstPercent / 200);
+      
+      orderSubtotal += taxableAmount;
+      orderCgst += cgstAmount;
+      orderSgst += sgstAmount;
+      orderTotal += lineTotal;
+      
+      return {
+        productId: item.productId,
+        skuCode: item.skuCode,
+        quantity: item.quantity,
+        productName: item.product.name,
+        unitPrice: item.product.salePrice,
+        gstPercent: item.product.gstPercent,
+        taxableAmount: taxableAmount.toFixed(2),
+        cgstAmount: cgstAmount.toFixed(2),
+        sgstAmount: sgstAmount.toFixed(2),
+        totalAmount: lineTotal.toFixed(2),
+      };
+    });
+    
+    // Get party name from selected party if party checkout
+    let partyName = customerName;
+    if (checkoutType === "party" && selectedPartyId) {
+      const selectedParty = parties.find(p => p.id === parseInt(selectedPartyId));
+      partyName = selectedParty?.name || "";
+    }
     
     const order = {
       orderDate: today,
       status: "pending",
-      totalAmount: subtotal.toFixed(2),
       partyId: checkoutType === "party" ? parseInt(selectedPartyId) : null,
-      partyName: checkoutType === "cash" ? customerName : null,
+      partyName: partyName,
       partyPhone: checkoutType === "cash" && customerPhone ? customerPhone : null,
+      subtotal: orderSubtotal.toFixed(2),
+      cgstAmount: orderCgst.toFixed(2),
+      sgstAmount: orderSgst.toFixed(2),
+      totalAmount: orderTotal.toFixed(2),
       notes: null,
     };
-
-    const items = cartItems.map(item => ({
-      productId: item.productId,
-      skuCode: item.skuCode,
-      quantity: item.quantity,
-      productName: item.product.name,
-      unitPrice: item.product.salePrice,
-      gstPercent: item.product.gstPercent,
-      taxableAmount: (parseFloat(item.product.salePrice) * item.quantity / (1 + parseFloat(item.product.gstPercent) / 100)).toFixed(2),
-      cgstAmount: ((parseFloat(item.product.salePrice) * item.quantity / (1 + parseFloat(item.product.gstPercent) / 100)) * (parseFloat(item.product.gstPercent) / 200)).toFixed(2),
-      sgstAmount: ((parseFloat(item.product.salePrice) * item.quantity / (1 + parseFloat(item.product.gstPercent) / 100)) * (parseFloat(item.product.gstPercent) / 200)).toFixed(2),
-      totalAmount: (parseFloat(item.product.salePrice) * item.quantity).toFixed(2),
-    }));
 
     createSaleOrderMutation.mutate({ order, items });
   };
