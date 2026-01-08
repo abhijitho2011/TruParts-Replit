@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useSearch, useLocation } from "wouter";
 import {
   Search,
   ShoppingCart,
@@ -646,6 +647,56 @@ function PaymentDialog({
 export default function Sales() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
+  const [loadedSaleOrderId, setLoadedSaleOrderId] = useState<number | null>(null);
+  const searchString = useSearch();
+  const [, setLocation] = useLocation();
+
+  // Load from sale order if query param is present
+  useEffect(() => {
+    const params = new URLSearchParams(searchString);
+    const saleOrderId = params.get("saleOrderId");
+    
+    if (saleOrderId && parseInt(saleOrderId) !== loadedSaleOrderId) {
+      const orderId = parseInt(saleOrderId);
+      setLoadedSaleOrderId(orderId);
+      
+      // Fetch sale order and load items into cart
+      fetch(`/api/sale-orders/${orderId}`, { credentials: "include" })
+        .then(res => res.json())
+        .then(order => {
+          if (order && order.items) {
+            // Fetch products to get full product data
+            Promise.all(
+              order.items.map((item: any) =>
+                fetch(`/api/products/${item.productId}`, { credentials: "include" })
+                  .then(res => res.json())
+                  .catch(() => null)
+              )
+            ).then(products => {
+              const cartItems: CartItem[] = order.items
+                .map((item: any, index: number) => {
+                  const product = products[index];
+                  if (!product) return null;
+                  return {
+                    productId: item.productId,
+                    product,
+                    skuCode: item.skuCode,
+                    quantity: item.quantity,
+                    unitPrice: item.unitPrice,
+                    gstPercent: item.gstPercent,
+                  };
+                })
+                .filter(Boolean) as CartItem[];
+              
+              setCart(cartItems);
+              // Clear the URL param to prevent re-loading
+              setLocation("/sales", { replace: true });
+            });
+          }
+        })
+        .catch(console.error);
+    }
+  }, [searchString, loadedSaleOrderId, setLocation]);
 
   const addToCart = (product: ProductWithRelations) => {
     setCart((prev) => {

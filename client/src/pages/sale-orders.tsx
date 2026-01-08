@@ -28,6 +28,7 @@ import {
 import { FileText, MoreVertical, Eye, Check, X, Trash2, Package, ArrowRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
+import { useLocation } from "wouter";
 import type { SaleOrderWithItems } from "@shared/schema";
 import { format } from "date-fns";
 
@@ -47,6 +48,7 @@ const statusLabels: Record<string, string> = {
 
 export default function SaleOrders() {
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
   const [selectedOrder, setSelectedOrder] = useState<SaleOrderWithItems | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
 
@@ -80,26 +82,11 @@ export default function SaleOrders() {
     },
   });
 
-  const convertToInvoiceMutation = useMutation({
-    mutationFn: async (id: number) => {
-      return apiRequest("POST", `/api/sale-orders/${id}/convert-to-invoice`, {
-        paymentMode: "cash",
-        accountId: null,
-      });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/sale-orders"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
-      toast({ title: "Success", description: "Order moved to Sales and invoice created" });
-    },
-    onError: (error: any) => {
-      toast({ 
-        title: "Error", 
-        description: error?.message || "Failed to convert order to invoice", 
-        variant: "destructive" 
-      });
-    },
-  });
+  const handleMoveToSales = (order: SaleOrderWithItems) => {
+    // Navigate to sales page with sale order ID
+    setLocation(`/sales?saleOrderId=${order.id}`);
+    toast({ title: "Loading", description: "Opening in Sales for checkout..." });
+  };
 
   const handleViewDetails = (order: SaleOrderWithItems) => {
     setSelectedOrder(order);
@@ -201,8 +188,7 @@ export default function SaleOrders() {
                           )}
                           {order.status !== "invoiced" && order.status !== "cancelled" && (
                             <DropdownMenuItem
-                              onClick={() => convertToInvoiceMutation.mutate(order.id)}
-                              disabled={convertToInvoiceMutation.isPending}
+                              onClick={() => handleMoveToSales(order)}
                               data-testid={`button-move-to-sales-${order.id}`}
                             >
                               <ArrowRight className="h-4 w-4 mr-2" />
