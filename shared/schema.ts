@@ -439,6 +439,83 @@ export const whatsappConfig = pgTable("whatsapp_config", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+// ============= ROLES & USERS (RBAC) =============
+export const roles = pgTable("roles", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  name: text("name").notNull().unique(),
+  description: text("description"),
+  isSystemRole: boolean("is_system_role").notNull().default(false), // Admin, etc. can't be deleted
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// Permission modules and actions matrix stored as JSON
+// Each role has permissions like: { dashboard: ['view'], inventory: ['view', 'create', 'edit'], ... }
+export const rolePermissions = pgTable("role_permissions", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  roleId: integer("role_id").notNull().references(() => roles.id, { onDelete: "cascade" }),
+  module: text("module").notNull(), // 'dashboard', 'inventory', 'sales', etc.
+  canView: boolean("can_view").notNull().default(false),
+  canCreate: boolean("can_create").notNull().default(false),
+  canEdit: boolean("can_edit").notNull().default(false),
+  canDelete: boolean("can_delete").notNull().default(false),
+});
+
+export const rolePermissionsRelations = relations(rolePermissions, ({ one }) => ({
+  role: one(roles, { fields: [rolePermissions.roleId], references: [roles.id] }),
+}));
+
+export const users = pgTable("users", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  username: text("username").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  fullName: text("full_name").notNull(),
+  email: text("email"),
+  phone: text("phone"),
+  roleId: integer("role_id").notNull().references(() => roles.id),
+  isActive: boolean("is_active").notNull().default(true),
+  lastLoginAt: timestamp("last_login_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const usersRelations = relations(users, ({ one }) => ({
+  role: one(roles, { fields: [users.roleId], references: [roles.id] }),
+}));
+
+export const rolesRelations = relations(roles, ({ many }) => ({
+  permissions: many(rolePermissions),
+  users: many(users),
+}));
+
+// Available modules for permission configuration
+export const PERMISSION_MODULES = [
+  'dashboard',
+  'inventory',
+  'cart',
+  'sale_orders',
+  'purchase_orders',
+  'purchase',
+  'sales',
+  'invoices',
+  'payments',
+  'parties',
+  'ledger',
+  'reports',
+  'catalogue',
+  'online_orders',
+  'integrations',
+  'settings_makes',
+  'settings_models',
+  'settings_variants',
+  'settings_categories',
+  'settings_brands',
+  'settings_accounts',
+  'admin_users',
+  'admin_roles',
+] as const;
+
+export type PermissionModule = typeof PERMISSION_MODULES[number];
+
 // ============= INSERT SCHEMAS =============
 export const insertMakeSchema = createInsertSchema(makes).omit({ id: true });
 export const insertModelSchema = createInsertSchema(models).omit({ id: true });
@@ -464,6 +541,9 @@ export const insertShippingProviderSchema = createInsertSchema(shippingProviders
 export const insertOnlineOrderSchema = createInsertSchema(onlineOrders).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertOnlineOrderItemSchema = createInsertSchema(onlineOrderItems).omit({ id: true });
 export const insertWhatsappConfigSchema = createInsertSchema(whatsappConfig).omit({ id: true, createdAt: true });
+export const insertRoleSchema = createInsertSchema(roles).omit({ id: true, createdAt: true });
+export const insertRolePermissionSchema = createInsertSchema(rolePermissions).omit({ id: true });
+export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true, lastLoginAt: true });
 
 // ============= TYPES =============
 export type Make = typeof makes.$inferSelect;
@@ -514,6 +594,12 @@ export type OnlineOrderItem = typeof onlineOrderItems.$inferSelect;
 export type InsertOnlineOrderItem = z.infer<typeof insertOnlineOrderItemSchema>;
 export type WhatsappConfig = typeof whatsappConfig.$inferSelect;
 export type InsertWhatsappConfig = z.infer<typeof insertWhatsappConfigSchema>;
+export type Role = typeof roles.$inferSelect;
+export type InsertRole = z.infer<typeof insertRoleSchema>;
+export type RolePermission = typeof rolePermissions.$inferSelect;
+export type InsertRolePermission = z.infer<typeof insertRolePermissionSchema>;
+export type User = typeof users.$inferSelect;
+export type InsertUser = z.infer<typeof insertUserSchema>;
 
 // ============= EXTENDED TYPES FOR FRONTEND =============
 export type ProductWithRelations = Product & {
@@ -561,6 +647,23 @@ export type OnlineOrderWithItems = OnlineOrder & {
   items?: OnlineOrderItem[];
   paymentProvider?: PaymentProvider | null;
   shippingProvider?: ShippingProvider | null;
+};
+
+export type RoleWithPermissions = Role & {
+  permissions?: RolePermission[];
+};
+
+export type UserWithRole = Omit<User, 'passwordHash'> & {
+  role?: RoleWithPermissions;
+};
+
+export type UserSession = {
+  id: number;
+  username: string;
+  fullName: string;
+  roleId: number;
+  roleName: string;
+  permissions: Record<PermissionModule, { canView: boolean; canCreate: boolean; canEdit: boolean; canDelete: boolean }>;
 };
 
 // Cart types for frontend
